@@ -172,4 +172,6 @@ These rounds used different pre-release builds. The earlier scanner task had bee
 
 Explore [the source](native), [run the tests](docs/INSTALL.md#build-from-source), or [report a reproducible issue](https://github.com/CoreyRo/Artery/issues). Include your Blood version, the smallest failing example and a redacted diagnostic. Leave secrets and private source out of public issues.
 
+Artery is free to use. If it’s saved you some time and you’d like to [buy me a coffee on Ko-fi](https://ko-fi.com/coreyro), I’d appreciate it. No pressure. A bug report or a note about what you’re building in Blood is always welcome, too.
+
 Created by **[Corey Rodems](https://github.com/CoreyRo)** · [MIT](LICENSE) · Independent project for the [Blood programming language](https://blood-lang.org/).
