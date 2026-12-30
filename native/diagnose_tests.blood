@@ -1,0 +1,45 @@
+namespace native
+
+test "mismatch uses both types declaration and source position" {
+    let report = explain("check", ["[check] rejected type_mismatch: expected `u64`, found `str` (sample.record) at lib.blood:9:56 (expr 2)\n --> lib.blood:9:56"], "records")
+    assert report.contains("sample.record")
+    assert report.contains("lib.blood:9:56")
+    assert report.contains("produce `u64`")
+    assert report.contains("produces `str`")
+    assert report.contains(r#""rerun":["verify","records"]"#)
+    assert !report.contains("(expr")
+}
+
+test "compiler rules preserve relevant hints and original code" {
+    assert explain("check", ["[access] rejected moved_read_param: cannot move out\n  hint: change parameter `s` to `move s: T`"], "").contains("change parameter `s`")
+    assert explain("check", ["[access] rejected use_after_move: moved"], "").contains("final read before")
+    assert explain("check", ["[load] rejected old_syntax: `let mut` was removed"], "").contains("Replace `let mut`")
+    assert explain("check", ["[load] rejected syntax_error: a path uses dots"], "").contains("std.u64.MAX")
+    assert explain("check", ["[load] rejected unbound_name: nope (a.blood)"], "").contains("nope")
+}
+
+test "test failures rerun the actual selection" {
+    let failed = explain("test", ["native.test name\nFailed\nblood failure: assert failed in native:native.test name (example.blood:2)"], "test")
+    assert failed.contains(r#""rerun":["verify","native.test name"]"#)
+    assert explain("test", ["No tests matched"], "foo").contains(r#""rerun":["verify"]"#)
+    assert explain("test", ["No tests matched"], "").contains("Add a named test")
+}
+
+test "runner faults take precedence over incomplete output" {
+    assert explain("check", ["Invalid Blood check report: malformed JSON", "compiler timed out"], "").contains(r#""code":"timeout""#)
+    assert explain("lint", ["Invalid Blood lint report: malformed JSON"], "").contains(r#""rerun":["finish"]"#)
+    assert explain("check", [], "").contains("unclassified")
+}
+
+test "structured refusals and blocking lint findings select the repair" {
+    let refusal = r#"{"name":"native.demo","why":"[check] rejected untyped_literal: literal has no type"}"#
+    assert explain("test", [refusal], "demo").contains("let n: u64")
+    let lint = explain("lint", [r#"{"severity":"advice","rule":"skip"}"#, r#"{"severity":"warning","rule":"fix-me"}"#], "")
+    assert lint.contains("fix-me")
+    assert !lint.contains("skip")
+}
+
+test "fix syntax before cascading missing declarations" {
+    let answer = explain("check", ["[load] rejected unbound_name: demo", "[load] rejected old_syntax: `let mut` was removed"], "")
+    assert answer.contains("old_syntax")
+}

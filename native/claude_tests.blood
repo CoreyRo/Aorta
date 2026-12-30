@@ -1,0 +1,30 @@
+namespace native
+
+test "Claude uses the configured absolute executable or the local installation" {
+    assert claude_executable(.Some("claude.exe"), .None).is_empty()
+    assert claude_executable(.Some(r"C:\tools\claude.cmd"), .None).is_empty()
+    assert claude_executable(.None, .Some(r"C:\Users\u")) == r"C:\Users\u\.local\bin\claude.exe"
+}
+
+test "Claude receives fixed arguments including empty tools and settings" {
+    let cmd = claude_command(r"C:\tools\claude.exe")
+    let args: Vec<str> = ["-p", "--model", "claude-opus-5-6", "--effort", "low", "--output-format", "json",
+        "--no-session-persistence", "--tools", "", "--strict-mcp-config", "--setting-sources", ""]
+    assert cmd.args == args
+    assert cmd.cwd == r"C:\tools"
+    assert cmd.stderr == .Null
+}
+
+test "Claude emits only model usage and rejects a different canonical model" {
+    provide { std.sys.Stdio.Capture } {
+        let usage = r#"{"claude-opus-5-6":{"canonicalModel":"claude-opus-5-6","inputTokens":2,"outputTokens":4,"cacheReadInputTokens":649,"cacheCreationInputTokens":2442}}"#
+        let out = std.sys.Output { status: .Code { code: 0 }, stdout: "{\"is_error\":false,\"result\":\"READY\",\"modelUsage\":$usage}", stderr: "private" }
+        assert claude_reply(out) == "READY"
+        assert (std.sys.Stdio.Capture.stderr_text() ?? "") == "BLOOD_CLAUDE $usage\n"
+        out.stdout = out.stdout.replace(r#""canonicalModel":"claude-opus-5-6""#, r#""canonicalModel":"other""#)
+        assert claude_reply(out).starts_with("ERROR:")
+        out.stdout = r#"{"is_error":true,"result":"private"}"#
+        assert claude_reply(out).starts_with("ERROR:")
+        assert (std.sys.Stdio.Capture.stderr_text() ?? "") == "BLOOD_CLAUDE $usage\n"
+    }
+}

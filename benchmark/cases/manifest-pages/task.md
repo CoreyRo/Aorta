@@ -1,0 +1,1 @@
+Fix `page_bounds(total, page, size)` in the manifest exporter. Inputs are unsigned 64-bit integers and pages are numbered from one. Return the half-open row bounds in `Bounds` for any existing page. For page zero, size zero, empty manifests, or pages past the end, return the empty range `[total,total)`. Handle the entire u64 domain without trapping. Keep the public API.

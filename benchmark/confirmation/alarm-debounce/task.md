@@ -1,0 +1,5 @@
+Our alarm monitor reports every noisy sensor edge. Add symmetric debounce to observe and allow batch callers to place reports on their own timeline.
+
+Keep Monitor and observe signatures. active is the last confirmed level. pending counts consecutive samples opposite to active. A sample equal to active clears pending and returns false. For an opposite sample, if the run including this sample reaches threshold, change active, clear pending, and return true. Otherwise increment pending and return false. Treat threshold 0 as 1. The threshold can change between calls, including when pending is already at or above the new threshold. Handle all u64 pending values without overflow.
+
+Add transitions_from(mut monitor: Monitor, samples: Vec<bool>, threshold: u64, offset: u64) -> Vec<u64>. Report offset plus each zero-based index at which observe returns true, in order. Callers guarantee index sums fit u64. Preserve monitor state across batches and keep the existing transitions API as the zero-offset version. Keep existing tests.

@@ -1,0 +1,81 @@
+namespace native
+
+test "source tools preserve existing text on failed or preview edits" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("main.blood", "aaab 😀")?
+        assert read_source("main.blood") == "aaab 😀"
+        assert edit_source("main.blood", "aa", "X", true).starts_with("ERROR:")
+        assert edit_source("main.blood", "", "X", true).starts_with("ERROR:")
+        assert edit_source("main.blood", "missing", "", true).starts_with("ERROR:")
+        assert edit_source("main.blood", "😀", "ok", false).starts_with("PREVIEW:")
+        assert read_source("main.blood") == "aaab 😀"
+        assert edit_source("main.blood", "😀", "ok", true).starts_with("OK:")
+        assert read_source("main.blood") == "aaab ok"
+    }
+}
+
+test "source creation publishes once and rejects unsafe paths and manifests" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("src")?
+        for name in ["../a.blood", "src//a.blood", "C:/a.blood", "/a.blood", ".git/a.blood", "a:stream.blood", "PRN.blood", "COM1/a.blood", "foo./a.blood", "src\\a.blood", "foo.blood/", "src/Package.blood", "workspace.blood", "README.md"] {
+            assert edit_source(name, "", "bad", true).starts_with("ERROR:")
+        }
+        assert edit_source("src/x.blood", "", "new", false).starts_with("PREVIEW:")
+        assert !std.sys.Fs.exists("src/x.blood")?
+        assert edit_source("src/x.blood", "", "new", true).starts_with("OK:")
+        assert edit_source("src/x.blood", "", "twice", true).starts_with("ERROR:")
+        assert read_source("src/x.blood") == "new"
+        std.sys.write_text("README.md", "docs")?
+        assert read_source("README.md") == "docs"
+    }
+}
+
+test "source tools reject links at any depth" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("outside")?
+        std.sys.write_text("outside/file.blood", "protected")?
+        std.sys.Fs.symlink("outside", "linked")?
+        std.sys.Fs.symlink("outside/file.blood", "linked.blood")?
+        for name in ["linked/file.blood", "linked.blood"] {
+            assert read_source(name).starts_with("ERROR:")
+            assert edit_source(name, "protected", "bad", true).starts_with("ERROR:")
+        }
+        assert edit_source("linked/new.blood", "", "bad", true).starts_with("ERROR:")
+        assert read_source("outside/file.blood") == "protected"
+    }
+}
+
+test "source previews clip UTF-8 output while preserving exact replacements" {
+    provide { std.sys.MemFs } {
+        let body: str = ""
+        for i in 0..450 { body.push("😀") }
+        let preview = edit_source("sample.blood", "", body, false)
+        assert preview.contains("…")
+        assert preview.len() < 900
+        assert edit_source("sample.blood", "", body, true).starts_with("OK:")
+        assert read_source("sample.blood") == body
+        assert edit_source("sample.blood", body, "", true).starts_with("OK:")
+        assert read_source("sample.blood") == ""
+    }
+}
+
+test "approved edits require the complete expected snapshot and a change" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("approved.blood", "one two")?
+        assert edit_source("approved.blood", "one", "one", false).starts_with("ERROR:")
+        assert edit_source("approved.blood", "one", "one", true).starts_with("ERROR:")
+        assert edit_source("approved.blood", "one", "new", false, .Some("one two")).starts_with("PREVIEW:")
+        std.sys.write_text("approved.blood", "one three")?
+        assert edit_source("approved.blood", "one", "new", true, .Some("one two")).starts_with("ERROR:")
+        assert edit_source("approved.blood", "", "new", true, .Some("one three")).starts_with("ERROR:")
+        assert read_source("approved.blood") == "one three"
+        assert edit_source("approved.blood", "one", "new", true, .Some("one three")).starts_with("OK:")
+        assert read_source("approved.blood") == "new three"
+        assert edit_source("empty.blood", "", "x", true, .Some("")).starts_with("ERROR:")
+        std.sys.write_text("empty.blood", "")?
+        assert edit_source("empty.blood", "", "x", true).starts_with("ERROR:")
+        assert edit_source("empty.blood", "", "x", false, .Some("")).starts_with("PREVIEW:")
+        assert edit_source("empty.blood", "", "x", true, .Some("")).starts_with("OK:")
+        assert read_source("empty.blood") == "x"
+    }
+}

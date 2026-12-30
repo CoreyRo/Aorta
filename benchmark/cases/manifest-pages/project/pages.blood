@@ -1,0 +1,14 @@
+namespace manifest
+
+pub struct Bounds {
+    pub start: u64
+    pub end: u64
+}
+
+pub fn page_bounds(total: u64, page: u64, size: u64) -> Bounds {
+    if page == 0 || size == 0 || (page - 1) > total / size {
+        return Bounds { start: total, end: total }
+    }
+    let start = (page - 1) * size
+    return Bounds { start: start, end: start + size }
+}

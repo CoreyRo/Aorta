@@ -1,0 +1,12 @@
+namespace fieldtest
+
+pub fn unique_labels(labels: Vec<str>) -> Vec<str> {
+    let seen: Set<str> = Set.new()
+    let result: Vec<str> = []
+    for label in labels {
+        if seen.insert(label.clone()) {
+            result.push(label.clone())
+        }
+    }
+    result
+}

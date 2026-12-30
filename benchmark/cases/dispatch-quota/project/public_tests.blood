@@ -1,0 +1,13 @@
+namespace dispatch
+
+test "direct accepted charge" {
+    let q = Quota { remaining: 10 }
+    charge(mut q, 4)?
+    assert q.remaining == 6
+}
+
+test "batch accepted charge" {
+    let q = Quota { remaining: 11 }
+    dispatch_batch(mut q, [3, 0, 5])?
+    assert q.remaining == 3
+}

@@ -1,0 +1,35 @@
+namespace alarm
+
+test "bounced samples restart both edge runs" {
+    let m = Monitor { active: false, pending: 0 }
+    let result = transitions(mut m, [true,false,true,true,false,true,false,false], 2)
+    assert result.len() == 2
+    assert result[0] == 3
+    assert result[1] == 7
+    assert !m.active
+    assert m.pending == 0
+}
+
+test "split batches retain unfinished runs" {
+    let m = Monitor { active: true, pending: 0 }
+    assert transitions_from(mut m, [false,false], 3, 20).is_empty()
+    assert m.pending == 2
+    assert transitions_from(mut m, [], 3, 22).is_empty()
+    assert m.pending == 2
+    let result = transitions_from(mut m, [false,true,true,true], 3, 22)
+    assert result.len() == 2
+    assert result[0] == 22
+    assert result[1] == 25
+}
+
+test "threshold changes and extreme pending" {
+    let m = Monitor { active: true, pending: std.u64.MAX }
+    assert observe(mut m, false, std.u64.MAX)
+    assert m.pending == 0
+    assert !observe(mut m, true, 4)
+    assert !observe(mut m, true, 4)
+    assert observe(mut m, true, 2)
+    assert m.active
+    assert m.pending == 0
+    assert observe(mut m, false, 0)
+}

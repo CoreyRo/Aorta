@@ -1,0 +1,11 @@
+namespace sample
+
+pub struct Entry {
+    pub label: str
+    pub timestamp: u64
+}
+
+pub fn record(mut entries: Vec<Entry>, move label: str) needs { std.sys.Clock } {
+    entries.push(Entry { label: move label, timestamp: std.sys.Clock.now() })
+    entries.push(Entry { label: move label, timestamp: std.sys.Clock.now() })
+}

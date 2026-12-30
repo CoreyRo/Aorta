@@ -1,0 +1,22 @@
+[
+  {
+    "file": "let-mut.txt",
+    "code": "old_syntax"
+  },
+  {
+    "file": "missing-clock.txt",
+    "code": "service_wiring"
+  },
+  {
+    "file": "moved-label.txt",
+    "code": "use_after_move"
+  },
+  {
+    "file": "read-only-entries.txt",
+    "code": "cannot_mutate_immutable_borrow"
+  },
+  {
+    "file": "unknown-name.txt",
+    "code": "unbound_name"
+  }
+]

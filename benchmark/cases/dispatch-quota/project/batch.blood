@@ -1,0 +1,7 @@
+namespace dispatch
+
+pub fn dispatch_batch(mut q: Quota, costs: Vec<u64>) {
+    for cost in costs {
+        charge(mut q, cost)
+    }
+}

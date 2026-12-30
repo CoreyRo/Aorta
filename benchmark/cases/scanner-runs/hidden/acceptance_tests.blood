@@ -1,0 +1,17 @@
+namespace scanner
+
+test "successive groups" {
+    assert run_lengths(["q", "q", "b", "a", "a", "a"]) == [2, 1, 3]
+}
+
+test "nonadjacent repeats" {
+    assert run_lengths(["x", "y", "x", "y"]) == [1, 1, 1, 1]
+}
+
+test "exact label text" {
+    assert run_lengths(["", "", " ", "ID", "id", "id"]) == [2, 1, 1, 2]
+}
+
+test "one observation" {
+    assert run_lengths(["dock"]) == [1]
+}

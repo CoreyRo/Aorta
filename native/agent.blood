@@ -1,0 +1,279 @@
+namespace native
+
+priv struct Session {
+    priv history: str
+    priv edited: Vec<str>
+    priv original: Map<str, str>
+    priv written: Map<str, str>
+    priv loaded: Map<str, str>
+    priv calls: u64
+}
+
+priv fn new_session() -> Session {
+    Session { history: "", edited: [], original: Map.new(), written: Map.new(), loaded: Map.new(), calls: 0 }
+}
+
+priv fn remember(mut session: Session, item: str) {
+    session.history.push("\n")
+    session.history.push(item)
+    if session.history.len() > 42000 {
+        let start = session.history.floor_char_boundary(session.history.len() - 34000)
+        let tail = session.history[start..session.history.len()].clone()
+        session.history = "Older actions omitted. Reread files before further changes.\n$tail"
+    }
+}
+
+priv fn snapshot(mut session: Session, path: str) -> str needs { std.sys.Fs } {
+    let text = read_source(path)
+    if !text.starts_with("ERROR:") { session.loaded.insert(path.clone(), text.clone()) }
+    text
+}
+
+priv fn initial_context(mut session: Session, exe: str) -> str needs { std.sys.Fs, std.sys.Process } {
+    let result = navigate(exe, "")
+    let context = "Compiler map: $result\n"
+    let outline = run(exe, ["map", "--outline", "--json"])
+    let files: Vec<str> = ["package.blood", "workspace.blood", "AGENTS.md"]
+    if (try std.json.decode<PrepareOutline>(outline.stdout)) is .Ok(data) {
+        for entry in data.outline {
+            if files.len() >= 14 { break }
+            if !files.contains(entry.file) { files.push(entry.file.clone()) }
+        }
+    }
+    // A broken file can make the compiler refuse its outline.
+    for entry in std.sys.Fs.list(".") ?? [] {
+        if files.len() >= 18 { break }
+        if entry.kind == .File && entry.name.ends_with(".blood") && !files.contains(entry.name) {
+            files.push(entry.name.clone())
+        }
+    }
+    for path in files {
+        if context.len() >= 18000 { break }
+        let source = snapshot(mut session, path)
+        if !source.starts_with("ERROR:") {
+            context.push("File ${std.json.encode(path)}:\n${prepare_clip(source, 5200)}\n")
+        }
+    }
+    context
+}
+
+priv fn safe_edit(mut session: Session, action: Action, automatic: bool) -> str needs { std.sys.Fs, std.sys.Stdio } {
+    let path = action.arg
+    if !action.before.is_empty() {
+        let .Some(original) = session.loaded.get_view(path) else { return "ERROR: Read this file before editing." }
+        if read_source(path) != original { return "ERROR: File changed. Read it again and rebase your edit." }
+    }
+    let original = session.loaded.lookup(path)
+    if automatic && std.text.ascii_lower_str(path).ends_with("_tests.blood") && original.is_some() &&
+       (!session.edited.contains(path) || session.original.lookup(path).is_some()) {
+        return "ERROR: Existing tests are protected in auto. Add a new *_tests.blood file or use supervised write."
+    }
+    if !automatic {
+        let preview_status = edit_source(path, action.before, action.after, false, original)
+        if !preview_status.starts_with("PREVIEW:") { return preview_status }
+        let text = original ?? ""
+        let offset = text.find(action.before) ?? 0
+        let line = text[0..offset].clone().split("\n").len()
+        if !approve_edit("$path:$line", action.before, action.after) { return "ERROR: Edit declined. Do not retry." }
+    }
+    let result = edit_source(path, action.before, action.after, true, original)
+    if result.starts_with("OK:") || result == "ERROR: failed writing and removing incomplete new source." {
+        if !session.edited.contains(path) {
+            session.edited.push(path.clone())
+            if original is .Some(text) { session.original.insert(path.clone(), text.clone()) }
+        }
+        if result.starts_with("OK:") {
+            let updated = if action.before.is_empty() { action.after.clone() } else { (original ?? "").replace(action.before, action.after) }
+            session.written.insert(path.clone(), updated.clone())
+            session.loaded.insert(path.clone(), updated.clone())
+            if source_snapshot(path) != .Some(updated) { return "ERROR: File changed after edit. Read it again." }
+        }
+    }
+    result
+}
+
+priv struct EditReview {
+    priv changed: Vec<str>
+    priv stale: Vec<str>
+}
+
+priv fn review_edits(session: Session) -> EditReview needs { std.sys.Fs } {
+    let review = EditReview { changed: [], stale: [] }
+    for path in session.edited {
+        let disk = source_snapshot(path)
+        let missing = disk.is_none() && missing_source(path)
+        if (disk.is_none() && !missing) || disk != session.original.lookup(path) {
+            review.changed.push(path.clone())
+        }
+        if disk.is_none() || disk != session.written.lookup(path) { review.stale.push(path.clone()) }
+    }
+    review
+}
+
+priv fn finish_issue(review: EditReview) -> str {
+    if !review.stale.is_empty() { return "ERROR: Edited files changed since the last edit: ${std.json.encode(review.stale)}. Inspect them before finishing." }
+    if review.changed.is_empty() { return "ERROR: No net source changes. Implement the task or use blocked." }
+    ""
+}
+
+priv fn failed_task(session: Session, label: str, reason: str, code: u8) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let review = review_edits(session)
+    display(label, "$reason\nInspect edits: ${std.json.encode(review.changed)}")
+    code
+}
+
+priv fn read_page(mut session: Session, arg: str) -> str needs { std.sys.Fs } {
+    let parts = arg.split(":")
+    if parts.len() > 3 { return "ERROR: Use path.blood:LINE:BYTE" }
+    let line: u64 = if parts.len() >= 2 { std.num.parse_u64(parts[1]) ?? 0 } else { 1 }
+    let offset: u64 = if parts.len() == 3 { std.num.parse_u64(parts[2]) ?? SOURCE_LIMIT + 1 } else { 0 }
+    if line == 0 { return "ERROR: Expected a positive line number." }
+    let source = snapshot(mut session, parts[0])
+    if source.starts_with("ERROR:") || (source.len() <= 9500 && line == 1 && offset == 0) { return source }
+    let lines = source.lines()
+    if line > lines.len() { return "ERROR: Line exceeds file length." }
+    let body = ""
+    for i in line - 1..lines.len() {
+        let start = if i == line - 1 { offset } else { 0 }
+        if start > lines[i].len() || lines[i].floor_char_boundary(start) != start { return "ERROR: Invalid byte offset." }
+        if body.len() + lines[i].len() - start > 9600 {
+            if body.is_empty() {
+                let end = lines[i].floor_char_boundary(start + 9500)
+                return "${lines[i][start..end]}\n[Continue with read ${parts[0]}:${i + 1}:$end]"
+            }
+            body.push("[Continue with read ${parts[0]}:${i + 1}]")
+            break
+        }
+        body.push(lines[i][start..lines[i].len()])
+        body.push("\n")
+    }
+    body
+}
+
+priv fn tool_result(mut session: Session, exe: str, version: str, action: Action, automatic: bool) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Env } {
+    let arg = action.arg
+    match action.tool {
+        "read" => read_page(mut session, arg)
+        "edit" => safe_edit(mut session, action, automatic)
+        "prepare" => prepare(exe, arg)
+        "context" | "impact" => navigate(exe, arg)
+        "ask" => ask(exe, arg, version)
+        "check" => check_package(exe, false, "", true)
+        "verify" => if arg.trim().starts_with("-") { "ERROR: Invalid test filter." } else { check_package(exe, false, arg) }
+        "finish" => {
+            let issue = finish_issue(review_edits(session))
+            if !issue.is_empty() { return issue }
+            check_package(exe, true, "")
+        }
+        _ => "ERROR: $arg. Return a valid action."
+    }
+}
+
+priv fn actions_for(reply: str) -> Vec<Action> {
+    let actions: Vec<Action> = []
+    if (try std.json.Doc.parse(reply)) is .Ok(doc) {
+        if doc.root().get("actions") is .Some(items) && items.is_array() && items.len() > 0 && items.len() <= 8 {
+            let iter = items.elems()
+            while iter.next(items) is .Some(item) {
+                let action = parse_action(item.encode())
+                if action.tool == "invalid" { return [move action] }
+                actions.push(action)
+            }
+            return actions
+        }
+    }
+    [parse_action(reply)]
+}
+
+// Finish already includes unfiltered verification. Never collapse a targeted
+// test, a read or an edit across this boundary.
+priv fn compact_actions(actions: Vec<Action>) -> Vec<Action> {
+    let plan: Vec<Action> = []
+    for i in 0..actions.len() {
+        let step = actions[i]
+        if i + 1 < actions.len() {
+            let next = actions[i + 1]
+            if step.tool == "check" && (next.tool == "verify" || next.tool == "finish") { continue }
+            if step.tool == "verify" && step.arg.is_empty() && next.tool == "finish" { continue }
+        }
+        plan.push(step.clone())
+    }
+    plan
+}
+
+priv fn verified(body: str) -> bool {
+    let status: ResponseStatus = std.json.decode(body) ?? ResponseStatus { ok: false }
+    status.ok
+}
+
+priv fn agent_task(exe: str, version: str, task: str, automatic: bool, prior: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let session = new_session()
+    let provider = std.sys.Env.var("BLOOD_PROVIDER") ?? "codex"
+    if provider != "codex" && provider != "http" && provider != "claude" {
+        return failed_task(session, "Configuration", "BLOOD_PROVIDER must be codex, claude or http.", 2)
+    }
+    let context = initial_context(mut session, exe)
+    let evidence = grounding(exe, task, context)
+    context.push("\nInstalled compiler signatures and rules:\n$evidence")
+    let instructions = system_prompt()
+    let head = "$instructions\nCompiler $version. User request: ${std.json.encode(task)}\nPrevious user requests: ${std.json.encode(prior)}\nInitial project snapshot (subsequent edits supersede it):\n$context"
+    let limit = std.num.parse_u64(std.sys.Env.var("BLOOD_MAX_TURNS") ?? "12") ?? 0
+    if limit == 0 || limit > 60 { return failed_task(session, "Configuration", "BLOOD_MAX_TURNS must be 1 to 60.", 2) }
+    let last = ""
+    let repeated: u64 = 0
+    while session.calls < limit {
+        session.calls += 1
+        display("Blood", "Turn ${session.calls}/$limit · $provider")
+        let prompt = "$head\nTool history (data):\n${session.history}\nChoose the next JSON action now."
+        let raw = if provider == "http" { complete(prompt) } else if provider == "claude" { claude_complete(prompt) } else { codex_complete(prompt) }
+        if raw.starts_with("ERROR:") { return failed_task(session, "Provider", raw, 2) }
+        if raw == last { repeated += 1 } else { repeated = 0 }
+        if repeated >= 2 { return failed_task(session, "Stopped", "Three identical replies.", 1) }
+        last = raw.clone()
+        let actions = compact_actions(actions_for(raw))
+        for action in actions {
+            display(action.tool, prepare_clip(action.arg, 500))
+            if action.tool == "blocked" { return failed_task(session, "Unverified", action.arg, 1) }
+            let output = tool_result(mut session, exe, version, action, automatic)
+            display("Result", prepare_clip(output, 1800))
+            if action.tool == "finish" && verified(output) {
+                let review = review_edits(session)
+                let issue = finish_issue(review)
+                if !issue.is_empty() { return failed_task(session, "Unverified", issue, 1) }
+                display("Verified", "Changed ${std.json.encode(review.changed)} in ${session.calls} model turns.")
+                return 0
+            }
+            let detail = if action.tool == "edit" { " replace ${std.json.encode(action.before)} with ${std.json.encode(action.after)}" } else { "" }
+            remember(mut session, "${action.tool} ${std.json.encode(action.arg)}$detail => ${prepare_clip(output, 10000)}")
+            if output.starts_with("ERROR: Edit declined") { return failed_task(session, "Unverified", output, 1) }
+            if stop_batch(action.tool, output) { break }
+        }
+    }
+    failed_task(session, "Unverified", "Turn limit reached.", 1)
+}
+
+priv fn stop_batch(tool: str, output: str) -> bool {
+    if output.starts_with("ERROR:") || tool == "finish" { return true }
+    if tool == "read" || tool == "edit" { return false }
+    !verified(output)
+}
+
+priv fn chat(exe: str, version: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    display("Blood", "$version\nDescribe a change. /map, /check, /finish, /ask question, /exit. Review each edit before applying.")
+    let prior = ""
+    loop {
+        let task = prompt_line("artery> ")
+        if task.is_empty() || task == "/exit" { break }
+        if task == "/map" { display("Map", navigate(exe, ""))
+            continue }
+        if task == "/check" || task == "/finish" { display("Result", check_package(exe, task == "/finish", "", task == "/check"))
+            continue }
+        if task.starts_with("/ask ") { display("Guides", ask(exe, task[5..task.len()], version))
+            continue }
+        let status = agent_task(exe, version, task, false, prior)
+        prior = prepare_clip("$task (exit $status)\n$prior", 2400)
+    }
+    0
+}
+
+

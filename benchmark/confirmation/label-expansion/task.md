@@ -1,0 +1,3 @@
+Fix the label formatter. A recent implementation replaced placeholders globally before processing escapes. Labels now substitute escaped names and sometimes change braces supplied by the customer.
+
+Expand the original template once, from left to right. At each position, consume two opening braces "{{" as one literal "{". Otherwise consume the exact token "{name}" as the supplied name verbatim. Copy every other character literally, including every closing brace, unknown tokens, incomplete tokens, whitespace, and Unicode. Never reprocess emitted text. Keep both public APIs. labels must produce one independent owned string per input template, in order, including empty strings. Neither input may be mutated.

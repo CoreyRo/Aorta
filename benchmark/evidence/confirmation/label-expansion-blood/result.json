@@ -1,0 +1,49 @@
+{
+  "usage": {
+    "input_tokens": 31646,
+    "cached_input_tokens": 25856,
+    "output_tokens": 672
+  },
+  "usage_records": 2,
+  "turns_started": 2,
+  "usage_complete": true,
+  "tool_calls": null,
+  "arm": "blood",
+  "candidate_test_engine": "vm",
+  "model": "gpt-6.2-sol",
+  "model_source": "requested",
+  "resolved_model": null,
+  "reasoning_effort": "low",
+  "exit_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 26.136,
+  "judge": {
+    "pass": true,
+    "status": "passed",
+    "compilerVersion": "0.0.28",
+    "check": {
+      "exitCode": 0,
+      "pass": true
+    },
+    "lint": {
+      "exitCode": 0,
+      "errors": 0,
+      "warnings": 0,
+      "pass": true
+    },
+    "test": {
+      "passed": 6,
+      "pass": true,
+      "publicExecuted": 2,
+      "exitCode": 0,
+      "omitted": 0,
+      "executed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "hiddenExecuted": 4,
+      "refused": 0
+    },
+    "error": null
+  },
+  "completed_pass": true
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="currentColor" role="img" aria-label="Artery">
+  <title>Artery</title>
+  <!-- Montserrat SemiBold, outlined -->
+  <path fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" d="M18 46A49 49 0 0 1 110 46 M18 82A49 49 0 0 0 110 82" />
+  <path fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" d="M10 64H28C44 64 43 40 64 40C85 40 84 64 100 64H118 M28 64C44 64 43 88 64 88C85 88 84 64 100 64" />
+  <path d="M53 64L64 53 75 64 64 75Z" />
+</svg>

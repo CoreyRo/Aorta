@@ -1,0 +1,41 @@
+namespace labels
+
+/// Expands `template` once, left to right: `{{` is a literal `{`, `{name}` is `name` verbatim,
+/// and everything else is copied unchanged. Emitted text is never rescanned.
+pub fn expand(template: str, name: str) -> str {
+    let result = ""
+    let end = template.len()
+    // Start of the literal text not yet copied; `at` only stops at ASCII `{`, so slices are valid.
+    let copied: u64 = 0
+    let at: u64 = 0
+    while at < end {
+        if template.byte(at) != 123 {
+            at = at + 1
+            continue
+        }
+        let rest = template[at..end]
+        if rest.starts_with("{{") {
+            result.push(template[copied..at])
+            result.push("{")
+            at = at + 2
+            copied = at
+        } else if rest.starts_with("{name}") {
+            result.push(template[copied..at])
+            result.push(name)
+            at = at + 6
+            copied = at
+        } else {
+            at = at + 1
+        }
+    }
+    result.push(template[copied..end])
+    return result
+}
+
+pub fn labels(templates: Vec<str>, name: str) -> Vec<str> {
+    let result: Vec<str> = []
+    for template in templates {
+        result.push(expand(template, name))
+    }
+    return result
+}

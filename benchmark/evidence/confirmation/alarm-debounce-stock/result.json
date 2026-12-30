@@ -1,0 +1,49 @@
+{
+  "usage": {
+    "input_tokens": 282860,
+    "cached_input_tokens": 264376,
+    "output_tokens": 1586
+  },
+  "usage_records": 1,
+  "turns_started": 1,
+  "usage_complete": true,
+  "tool_calls": 18,
+  "arm": "stock",
+  "candidate_test_engine": "vm",
+  "model": "gpt-6.2-sol",
+  "model_source": "requested",
+  "resolved_model": null,
+  "reasoning_effort": "low",
+  "exit_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 64.261,
+  "judge": {
+    "pass": true,
+    "status": "passed",
+    "compilerVersion": "0.0.28",
+    "check": {
+      "exitCode": 0,
+      "pass": true
+    },
+    "lint": {
+      "exitCode": 0,
+      "errors": 0,
+      "warnings": 0,
+      "pass": true
+    },
+    "test": {
+      "passed": 5,
+      "pass": true,
+      "publicExecuted": 2,
+      "exitCode": 0,
+      "omitted": 0,
+      "executed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "hiddenExecuted": 3,
+      "refused": 0
+    },
+    "error": null
+  },
+  "completed_pass": true
+}

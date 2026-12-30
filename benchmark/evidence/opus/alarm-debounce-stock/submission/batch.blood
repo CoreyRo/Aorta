@@ -1,0 +1,15 @@
+namespace alarm
+
+pub fn transitions(mut monitor: Monitor, samples: Vec<bool>, threshold: u64) -> Vec<u64> {
+    return transitions_from(mut monitor, samples, threshold, 0)
+}
+
+pub fn transitions_from(mut monitor: Monitor, samples: Vec<bool>, threshold: u64, offset: u64) -> Vec<u64> {
+    let indices: Vec<u64> = []
+    for i in 0..samples.len() {
+        if observe(mut monitor, samples[i], threshold) {
+            indices.push(offset + i)
+        }
+    }
+    return indices
+}

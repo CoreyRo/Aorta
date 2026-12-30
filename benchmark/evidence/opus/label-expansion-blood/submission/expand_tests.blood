@@ -1,0 +1,50 @@
+namespace labels
+
+test "escaped names stay literal" {
+    assert expand("{{name}", "Oak") == "{name}"
+    assert expand("{{name}}", "Oak") == "{name}}"
+}
+
+test "brace runs expand left to right" {
+    assert expand("{{{name}", "Oak") == "{Oak"
+    assert expand("{{{{name}", "Oak") == "{{name}"
+    assert expand("{{{", "Oak") == "{{"
+}
+
+test "supplied name is verbatim" {
+    assert expand("<{name}>", "{{x}}") == "<{{x}}>"
+    assert expand("{name}{name}", "{name}") == "{name}{name}"
+    assert expand("{name}{name}", "{") == "{{"
+    assert expand("a{name}b", "") == "ab"
+}
+
+test "emitted text is not reprocessed" {
+    assert expand("{name}name}", "{") == "{name}"
+    assert expand("{name}{{", "{") == "{{"
+}
+
+test "other text is literal" {
+    assert expand("}} {other} { name } {Name} {nam", "Oak") == "}} {other} { name } {Name} {nam"
+    assert expand("{", "Oak") == "{"
+    assert expand("{na{name}", "Oak") == "{naOak"
+    assert expand("", "Oak") == ""
+}
+
+test "unicode and whitespace are preserved" {
+    assert expand(" é{name}木\n{é} {{🌳", "Ø") == " éØ木\n{é} {🌳"
+}
+
+test "batch leaves inputs unchanged" {
+    let templates: Vec<str> = ["", "{{name}", "{name}", ""]
+    let name = "{{"
+    let result = labels(templates, name)
+    assert result.len() == 4
+    assert result[0] == ""
+    assert result[1] == "{name}"
+    assert result[2] == "{{"
+    assert result[3] == ""
+    assert templates.len() == 4
+    assert templates[1] == "{{name}"
+    assert templates[2] == "{name}"
+    assert name == "{{"
+}

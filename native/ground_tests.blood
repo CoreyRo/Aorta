@@ -1,0 +1,23 @@
+namespace native
+
+test "grounding extracts qualified service owners once and preserves ordinary function names" {
+    let names: Vec<str> = []
+    let words: Set<str> = Set.new()
+    ground_tokens("Vec<str> std.sys.Clock.now() std.sys.Clock std.json.encode!", mut names, mut words)
+    assert names == ["std.sys.Clock", "std.json.encode"]
+    assert words.contains("vec")
+    assert words.contains("clock")
+}
+
+test "grounding selects container guide sections and bounds Unicode by bytes" {
+    let words: Set<str> = Set.new()
+    words.insert("set")
+    let card = "std.Map<K,V> & std.Set<T> (prelude):\n  operations\nstd.num: unrelated\n  offset"
+    assert ground_std(card, words) == "std.Map<K,V> & std.Set<T> (prelude):\n  operations"
+    assert ground_prefix("abcédef", 4) == "abc"
+}
+
+test "grounding picks complete failure guidance from current card" {
+    let sample = "- `needs { .. }`: services\n- `?` propagates on Result\n  and Option.\n- other rule"
+    assert ground_effects(sample, true, false) == "- `?` propagates on Result\n  and Option."
+}

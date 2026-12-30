@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.blood linguist-language=Blood
+*.png binary
+benchmark/cases/** -text
+benchmark/confirmation/** -text
+benchmark/evidence/**/submission/** -text
+benchmark/evidence/** linguist-generated=true

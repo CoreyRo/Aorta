@@ -1,0 +1,36 @@
+namespace native
+
+test "Codex uses an explicit executable or the desktop install" {
+    assert codex_executable(.Some("codex.exe"), .Some(r"C:\Users\u")).is_empty()
+    assert codex_executable(.Some(r"C:\cli\codex.cmd"), .None).is_empty()
+    assert codex_executable(.Some(r"C:\custom\codex.exe"), .None) == r"C:\custom\codex.exe"
+    assert codex_executable(.None, .Some(r"C:\Users\u")).ends_with(r"OpenAI\Codex\bin\codex.exe")
+}
+
+test "Codex sends the prompt through stdin and suppresses progress output" {
+    let cmd = codex_command(r"C:\tools\codex.exe")
+    assert cmd.args[cmd.args.len() - 1] == "-"
+    assert cmd.args.contains("--ephemeral") && cmd.args.contains("--ignore-user-config")
+    assert cmd.args.contains("never") && cmd.args.contains("read-only")
+    assert cmd.args.contains("gpt-6.2-sol") && cmd.args.contains("model_reasoning_effort='low'")
+    assert cmd.stderr == .Null
+}
+
+test "Codex extracts final text and server usage from the completed event stream" {
+    provide { std.sys.Stdio.Capture } {
+        let events = """
+{"type":"item.completed","item":{"type":"agent_message","phase":"commentary","text":"progress"}}
+{"type":"item.completed","item":{"type":"agent_message","phase":"final_answer","text":"reply\\n"}}
+{"type":"turn.completed","usage":{"input_tokens":17,"cached_input_tokens":3,"output_tokens":5}}
+"""
+        let out = std.sys.Output { status: .Code { code: 0 }, stdout: events, stderr: "diagnostic" }
+        assert codex_reply(out) == "reply\n"
+        assert (std.sys.Stdio.Capture.stderr_text() ?? "") == "BLOOD_USAGE {\"input_tokens\":17,\"cached_input_tokens\":3,\"output_tokens\":5}\n"
+        out.stdout = " "
+        assert codex_reply(out).starts_with("ERROR:")
+        out.status = .Code { code: 7 }
+        assert codex_reply(out).contains("code 7")
+    }
+}
+
+

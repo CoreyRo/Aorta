@@ -1,0 +1,36 @@
+namespace sample
+
+test "acceptance unsorted tied timestamps and independent result" {
+    let entries: Vec<Entry> = [
+        Entry { label: "最後の一つです。長いラベル", timestamp: 99 },
+        Entry { label: "exclude", timestamp: 1 },
+        Entry { label: "", timestamp: 5 },
+        Entry { label: "", timestamp: 5 },
+        Entry { label: "later", timestamp: std.u64.MAX }
+    ]
+    let result = labels_since(entries, 5)
+    assert entries.len() == 5
+    assert labels_since(entries, std.u64.MAX).len() == 1
+    assert labels_since(entries, 0).len() == 5
+    entries.clear()
+    assert labels_since(entries, 0).is_empty()
+    assert result.len() == 4
+    assert result[0] == "最後の一つです。長いラベル"
+    assert result[1] == ""
+    assert result[2] == ""
+    assert result[3] == "later"
+}
+
+test "acceptance clock not ordinal" {
+    provide { std.sys.Clock.Test } {
+        let entries: Vec<Entry> = []
+        std.sys.Clock.Test.advance(std.time.nanos(123))
+        record(mut entries, "a")
+        record(mut entries, "b")
+        std.sys.Clock.Test.advance(std.time.nanos(2))
+        record(mut entries, "c")
+        assert entries[0].timestamp == 123
+        assert entries[1].timestamp == 123
+        assert entries[2].timestamp == 125
+    }
+}

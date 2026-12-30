@@ -1,0 +1,26 @@
+namespace sample
+
+test "labels_since preserves order and owns duplicate labels" {
+    let entries: Vec<Entry> = [
+        Entry { label: "later", timestamp: 9 },
+        Entry { label: "skip", timestamp: 4 },
+        Entry { label: "equal", timestamp: 5 },
+        Entry { label: "later", timestamp: 8 }
+    ]
+    let labels = labels_since(entries, 5)
+    assert entries.len() == 4
+    assert entries[1].label == "skip"
+    assert entries[2].timestamp == 5
+    entries[0].label.push(" changed")
+    assert labels.len() == 3
+    assert labels[0] == "later"
+    assert labels[1] == "equal"
+    assert labels[2] == "later"
+}
+
+test "labels_since handles empty input and no matches" {
+    let entries: Vec<Entry> = []
+    assert labels_since(entries, 0).is_empty()
+    entries.push(Entry { label: "old", timestamp: 0 })
+    assert labels_since(entries, 1).is_empty()
+}

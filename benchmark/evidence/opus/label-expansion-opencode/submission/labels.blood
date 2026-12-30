@@ -1,0 +1,40 @@
+namespace labels
+
+pub fn expand(template: str, name: str) -> str {
+    let token = "{name}"
+    let result = ""
+    // Start of the literal run not yet copied. Slices only ever begin or end
+    // next to an ASCII token, so they always fall on UTF-8 boundaries.
+    let start: u64 = 0
+    let i: u64 = 0
+    while i < template.len() {
+        if template.byte(i) != 123 {
+            i = i + 1
+            continue
+        }
+        let rest = template[i..template.len()]
+        if rest.starts_with("{{") {
+            result.push(template[start..i])
+            result.push("{")
+            i = i + 2
+            start = i
+        } else if rest.starts_with(token) {
+            result.push(template[start..i])
+            result.push(name)
+            i = i + token.len()
+            start = i
+        } else {
+            i = i + 1
+        }
+    }
+    result.push(template[start..template.len()])
+    return result
+}
+
+pub fn labels(templates: Vec<str>, name: str) -> Vec<str> {
+    let result: Vec<str> = []
+    for template in templates {
+        result.push(expand(template, name))
+    }
+    return result
+}

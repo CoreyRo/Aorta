@@ -1,0 +1,31 @@
+namespace native
+
+test "navigation rejects flags and embedded NUL before running Blood" {
+    provide { std.sys.Host } {
+        for symbol in [" --all", " ", "a\u{0}b"] {
+            assert navigate("", symbol) == r#"{"ok":false,"error":"Expected a Blood symbol name."}"#
+        }
+        assert reuse("", "-h").starts_with(r#"{"ok":false,"#)
+    }
+}
+
+test "navigation compacts multiline diagnostics and bounds text" {
+    let failure = Output { status: 1, stdout: "other", stderr: " a\r\nb " }
+    assert inspect_navigation(failure, "show") == "a\nb"
+    let prefix = std.text.repeat("é", 1998)
+    assert compact_navigation(std.text.repeat("é", 2001)) == "$prefix\n…"
+}
+
+test "reuse treats empty package and map searches as successful probes" {
+    for message in ["no first-party packages match xyz", "error: no match for xyz"] {
+        let result = Output { status: 1, stdout: "", stderr: message.clone() }
+        let probe = reuse_probe(["map"], result)
+        assert probe.empty
+        assert probe.output == message
+    }
+    let long = Output { status: 1, stdout: std.text.repeat("x", 3001), stderr: "" }
+    let probe = reuse_probe(["map"], long)
+    assert probe.truncated
+    assert probe.output.len() == 3000
+    assert !probe.empty
+}

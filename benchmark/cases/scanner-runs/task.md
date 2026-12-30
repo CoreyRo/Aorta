@@ -1,0 +1,1 @@
+Implement `run_lengths(labels: Vec<str>) -> Vec<u64>` for a scanner that records one label per sample. Return the length of each maximal consecutive run in input order. Compare labels exactly, including case, whitespace, and empty strings. A label seen again after another label starts a new run. Preserve the borrowed input and existing public API.

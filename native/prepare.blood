@@ -1,0 +1,109 @@
+namespace native
+
+@derive(std.Json)
+priv struct PrepareEntry {
+    pub name: str
+    pub file: str
+    pub sig: str
+}
+
+@derive(std.Json)
+priv struct PrepareOutline {
+    pub outline: Vec<PrepareEntry>
+}
+
+@derive(std.Json)
+priv struct Preparation {
+    pub ok: bool
+    pub map_files: Vec<str>
+    pub existing_definitions: Vec<str>
+    pub std_signatures: str
+    pub packages: str
+    pub nearby_tests: Vec<str>
+    pub instructions: str
+}
+
+priv fn prepare_clip(s: str, max: u64) -> str {
+    if s.len() <= max { return s.clone() }
+    let end = s.floor_char_boundary(max - 3)
+    "${s[0..end]}…"
+}
+
+priv fn prepare_query(query: str) -> bool {
+    if query.is_empty() || query.len() > 128 { return false }
+    for part in query.split(".") {
+        if part.is_empty() { return false }
+        for i in 0..part.len() {
+            if !word_byte(part.byte(i)) { return false }
+        }
+    }
+    !query.starts_with(".") && !query.ends_with(".") && !query.contains("..")
+}
+
+priv fn prepare_failure(stage: str, output: Output) -> str {
+    let detail = prepare_clip(inspect_navigation(output, stage), 460)
+    navigation_error("$stage failed: $detail")
+}
+
+priv fn prepare_probe(result: Output) -> str {
+    let text = result.stdout.trim()
+    if text.starts_with("no first-party packages match ") { return "" }
+    prepare_clip(text, 750)
+}
+
+pub fn prepare(exe: str, query: str) -> str needs { std.sys.Process } {
+    let name = query.trim()
+    if !prepare_query(name) { return navigation_error("Expected one keyword or dotted Blood symbol.") }
+    let parts = name.split(".")
+    let keyword = parts[parts.len() - 1]
+    let local = run(exe, ["map", "--outline", "--json"])
+    if local.status != 0 { return prepare_failure("map", local) }
+    let outline = std.json.decode<PrepareOutline>(local.stdout) catch {
+        std.json.Bad { .. } => return navigation_error("Invalid Blood workspace outline.")
+    }
+    let files: Vec<str> = []
+    let definitions: Vec<str> = []
+    let related: Set<str> = Set.new()
+    let lower = std.text.ascii_lower_str(name)
+    for item in outline.outline {
+        if files.len() < 8 {
+            let file = prepare_clip(item.file, 100)
+            if !files.contains(file) { files.push(file) }
+        }
+        if !std.text.ascii_lower_str(item.name).contains(lower) { continue }
+        related.insert(item.file.clone())
+        if item.file.ends_with(".blood") {
+            let stem = item.file[0..item.file.len() - 6]
+            related.insert("${stem}_tests.blood")
+        }
+        if definitions.len() < 6 {
+            definitions.push(prepare_clip("${item.file}: ${item.name} — ${item.sig}", 300))
+        }
+    }
+    let listing = run(exe, ["map", "--kind", "test", "--json"])
+    if listing.status != 0 { return prepare_failure("test map", listing) }
+    let tests = std.json.decode<Vec<PrepareEntry>>(listing.stdout) catch {
+        std.json.Bad { .. } => return navigation_error("Invalid Blood test map.")
+    }
+    let nearby: Vec<str> = []
+    for item in tests {
+        if related.contains(item.file) || std.text.ascii_lower_str(item.name).contains(std.text.ascii_lower_str(keyword)) {
+            nearby.push(prepare_clip("${item.file}: ${item.name}", 220))
+            if nearby.len() == 5 { break }
+        }
+    }
+    let pattern = if name.starts_with("std.") { name.clone() } else { "std.*$keyword*" }
+    let standard = run(exe, ["map", "--sig", pattern, "--no-color"])
+    let std_probe = reuse_probe([], standard)
+    if standard.status != 0 && !std_probe.empty { return prepare_failure("standard signatures", standard) }
+    let packages = run(exe, ["pkg", "search", keyword.clone()])
+    let pkg_probe = reuse_probe([], packages)
+    if packages.status != 0 && !pkg_probe.empty { return prepare_failure("package search", packages) }
+    std.json.encode(Preparation {
+        ok: true, map_files: files, existing_definitions: definitions,
+        std_signatures: if std_probe.empty { "" } else { prepare_probe(standard) },
+        packages: if pkg_probe.empty { "" } else { prepare_probe(packages) },
+        nearby_tests: nearby,
+        instructions: "Inspect and reuse matching definitions before adding a helper. Run the nearest test after editing, then finish with check, test and lint.",
+    })
+}

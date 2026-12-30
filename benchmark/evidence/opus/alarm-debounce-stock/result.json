@@ -1,0 +1,51 @@
+{
+  "model": "claude-opus-5-6",
+  "resolved_model": "claude-opus-5-6",
+  "model_source": "CLI modelUsage.canonicalModel",
+  "usage": {
+    "input_tokens": 67809,
+    "output_tokens": 2996,
+    "cached_input_tokens": 57625,
+    "cache_creation_input_tokens": 10174
+  },
+  "usage_complete": true,
+  "usage_records": 1,
+  "turns_started": 12,
+  "permission_denials": 1,
+  "tool_calls": 11,
+  "arm": "stock",
+  "candidate_test_engine": "vm",
+  "reasoning_effort": "low",
+  "exit_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 28.725,
+  "judge": {
+    "pass": true,
+    "status": "passed",
+    "compilerVersion": "0.0.28",
+    "check": {
+      "pass": true,
+      "exitCode": 0
+    },
+    "lint": {
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "pass": true
+    },
+    "test": {
+      "executed": 5,
+      "publicExecuted": 2,
+      "exitCode": 0,
+      "refused": 0,
+      "passed": 5,
+      "hiddenExecuted": 3,
+      "failed": 0,
+      "skipped": 0,
+      "pass": true,
+      "omitted": 0
+    },
+    "error": null
+  },
+  "completed_pass": true
+}

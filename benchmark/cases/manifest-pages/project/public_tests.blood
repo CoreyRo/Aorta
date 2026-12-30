@@ -1,0 +1,11 @@
+namespace manifest
+
+test "a full second page" {
+    let b = page_bounds(25, 2, 10)
+    assert b.start == 10 && b.end == 20
+}
+
+test "partial last page" {
+    let b = page_bounds(25, 3, 10)
+    assert b.start == 20 && b.end == 25
+}

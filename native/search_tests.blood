@@ -1,0 +1,41 @@
+namespace native
+
+test "search keeps syntax and rejects unknown identifiers" {
+    let guides: Vec<Guide> = [Guide { topic: "effects", text: "`?` propagates failure\n`??` supplies a default" }]
+    assert search("?", guides)[0].line == 1
+    assert search("??", guides)[0].line == 2
+    assert search("How do I use std.no_such_symbol with failure?", guides).is_empty()
+    assert search("UnknownSymbol failure", guides).is_empty()
+    assert search("noSuchSymbol failure", guides).is_empty()
+    let cli: Vec<Guide> = [Guide { topic: "cli", text: "blood lint --fix --dry-run" }]
+    assert search("Can std.no_such_symbol use --dry-run?", cli).is_empty()
+    let separate: Vec<Guide> = [Guide { topic: "cli", text: "blood lint --fix\nblood lint --dry-run" }]
+    assert search("--fix or --dry-run", separate).len() == 2
+    assert search("How do I?", guides).is_empty()
+}
+
+test "qualified methods resolve in their module and retain underscores" {
+    let guides: Vec<Guide> = [Guide { topic: "widgets", text: "Widget.with_size(n)\nWidget: w.get_size()" }]
+    assert !search("std.widgets.Widget.with_size", guides).is_empty()
+    assert !search("Widget.get_size", guides).is_empty()
+    assert search("std.unrelated.Widget.with_size", guides).is_empty()
+}
+
+test "search orders ties and keeps at most five passages" {
+    let guides: Vec<Guide> = [Guide { topic: "z", text: "amber" }, Guide { topic: "a", text: "amber\namber\namber\namber\namber\namber" }]
+    let hits = search("amber", guides)
+    assert hits.len() == 5
+    assert hits[0].topic == "a"
+    assert hits[4].line == 5
+}
+
+test "search clips long Unicode passages at character boundaries" {
+    let body: str = ""
+    for i in 0..200 { body.push("😀") }
+    body.push(" needle")
+    let guides: Vec<Guide> = [Guide { topic: "unicode", text: body.clone() }]
+    let hits = search("needle", guides)
+    assert hits[0].text.starts_with("…")
+    assert hits[0].text.ends_with("needle")
+}
+

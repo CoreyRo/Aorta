@@ -1,0 +1,130 @@
+namespace native
+
+@derive(std.Json)
+priv struct Repair {
+    pub code: str
+    pub action: str
+    pub topic: str
+    pub rerun: Vec<str>
+}
+
+priv fn repair(code: str, action: str, topic: str, rerun: Vec<str>) -> str {
+    std.json.encode(Repair { code: code.clone(), action: action.clone(), topic: topic.clone(), rerun: rerun.clone() })
+}
+
+priv fn check_repair(note: str, args: Vec<str>) -> Option<str> {
+    if note.is_empty() { return .None }
+    let line = note.lines()[0]
+    if !line.starts_with("[") { return .None }
+    let .Ok(start) = try line.find("] rejected ") else { return .None }
+    let rest = line[start + 11..line.len()].clone()
+    let .Ok(end) = try rest.find(": ") else { return .None }
+    let code = rest[0..end].clone()
+    let detail = rest[end + 2..rest.len()].clone()
+    let topic = "language"
+    let action = detail.clone()
+    match code {
+        "type_mismatch" => {
+            let fields = detail.split("`")
+            if fields.len() >= 5 && fields[0] == "expected " && fields[2] == ", found " {
+                // The suffix names the declaration and span; the optional expr number is internal.
+                let location = fields[4].split(" (expr ")[0].trim()
+                action = "Change the expression $location to produce `${fields[1]}`. It currently produces `${fields[3]}`."
+            }
+        }
+        "untyped_literal" => action = "Give the literal a type at the reported binding or argument, for example `let n: u64 = 0`."
+        "unbound_name" => action = "Resolve the name at the marked use: $detail. Check its spelling against the declaration and qualify it with the declaring namespace when needed."
+        "service_wiring" => {
+            topic = "effects"
+            action = "Check the callee's needs against the caller. Propagate the service via needs or provide its layer at the main or test boundary. $detail"
+        }
+        "cannot_mutate_immutable_borrow" => {
+            topic = "ownership"
+            action = "Check the declaration and call site together. If mutation is intended, declare a mut parameter and pass mut at non-method calls. $detail"
+        }
+        "use_after_move" => {
+            topic = "ownership"
+            action = "Read the indicated 'moved here' span. Move the final read before the transfer, or pass a clone at the transfer if both owners need the value."
+        }
+        "moved_read_param" | "convention_mismatch" | "view_escapes" => {
+            topic = "ownership"
+            for advice in note.lines() {
+                if advice.trim().starts_with("hint: ") { action = advice.trim() }
+            }
+        }
+        "old_syntax" | "syntax_error" => {
+            if detail.contains("`let mut`") { action = "Replace `let mut` with `let`. Reassignment uses the same binding." }
+            else if detail.contains("a path uses dots") {
+                action = "Replace the marked `::` path separator with `.`. For integer limits use the standard namespace, for example `std.u64.MAX`."
+            }
+        }
+        _ => {
+            if line.starts_with("[access]") { topic = "ownership" }
+        }
+    }
+    .Some(repair(code, action, topic, args))
+}
+
+pub fn explain(stage: str, diagnostics: Vec<str>, filter: str) -> str {
+    let args: Vec<str> = if stage == "lint" { ["finish"] } else { ["verify"] }
+    if stage != "lint" && !filter.is_empty() { args.push(filter.clone()) }
+    // Runner stderr can follow an empty or partial compiler report.
+    for note in diagnostics {
+        if note.trim().ends_with(" timed out") {
+            return repair("timeout", "Retry the same selection. If it needs longer, increase BLOOD_WRITING_TIMEOUT (seconds, up to 86400).", "", args)
+        }
+        if note.trim().ends_with(" exceeded the output limit") {
+            return repair("output_limit", "Run the reported Blood stage directly to inspect the output that exceeded the harness capture limit.", "", args)
+        }
+        if note.starts_with("cannot run ") {
+            return repair("compiler_unavailable", "Check the executable path in the runner error. Set BLOOD_BIN to the absolute compiler path and run artery doctor.", "", ["doctor"])
+        }
+    }
+    // A parse failure can hide a declaration and cause earlier unbound-name errors.
+    for note in diagnostics {
+        if note.starts_with("[load] rejected old_syntax:") || note.starts_with("[load] rejected syntax_error:") {
+            if check_repair(note, args) is .Some(advice) { return advice }
+        }
+    }
+    for note in diagnostics {
+        if note.trim().is_empty() { continue }
+        if check_repair(note, args) is .Some(advice) { return advice }
+        if stage == "test" && note.starts_with("{") {
+            if (try std.json.Doc.parse(note)) is .Ok(doc) {
+                if doc.root().get("why") is .Some(field) && field.as_str() is .Some(why) {
+                    if check_repair(why, args) is .Some(advice) { return advice }
+                }
+            }
+        }
+        if stage == "test" && note == "No tests matched" {
+            let action = if filter.is_empty() { "Add a named test block to the package and rerun verify." }
+                else { "Run verify without the filter to distinguish a missing test from a filter that selects no names. Check the spelling of `$filter`." }
+            return repair("no_tests", action, "testing", ["verify"])
+        }
+        let lines = note.lines()
+        if stage == "test" && lines.len() >= 3 && lines[1] == "Failed" && (note.contains("assert failed") || note.contains("assertion failed")) {
+            return repair("assertion_failed", "Inspect the assertion in `${lines[0]}` at the location in its failure detail. Compare the actual value with the expected result and rerun this test.", "testing", ["verify", lines[0].clone()])
+        }
+        if note == "cache_inside_checkout" {
+            return repair(note, "Point BLOOD_DB at a cache directory outside the package or workspace checkout.", "packages", args)
+        }
+        if note == "workspace_refused" && std.text.join(diagnostics, "\n").contains("manifest missing") {
+            return repair(note, "Run the harness from the directory containing package.blood or workspace.blood.", "packages", args)
+        }
+        if stage == "lint" {
+            if (try std.json.Doc.parse(note)) is .Ok(doc) {
+                let root = doc.root()
+                if root.get("severity") is .Some(severity) && severity.as_str() == .Some("advice") { continue }
+                if root.get("rule") is .Some(field) && field.as_str() is .Some(rule) {
+                    return repair("lint", "Address the `$rule` finding at the reported declaration, then rerun finish.", "style", args)
+                }
+            }
+        }
+    }
+    for note in diagnostics {
+        if note.starts_with("Invalid Blood ") {
+            return repair("invalid_report", "Run blood $stage --json directly in this package and inspect stdout and stderr before editing source.", "", args)
+        }
+    }
+    repair("unclassified", "Inspect the original $stage diagnostic. If it lacks details, run blood $stage --json directly in this package.", "", args)
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "query": "My tests create files. How can I keep those writes entirely in memory?",
+    "topics": ["testing"],
+    "pattern": "provide \\{ std\\.sys\\.MemFs \\}.*in-memory"
+  },
+  {
+    "query": "I want to see which tests match a name fragment before running any of them. Which flags can I combine?",
+    "topics": ["testing"],
+    "pattern": "-k TEXT.*--list.*Name filter.*list only"
+  },
+  {
+    "query": "How can I build a new row with a different count while taking all the other fields from an existing row?",
+    "topics": ["language"],
+    "pattern": "Row \\{ n: 6, \\.\\.old \\}.*takes the rest"
+  },
+  {
+    "query": "I'm starting a reusable library. Which command creates the package for me?",
+    "topics": ["packages"],
+    "pattern": "blood new mylib --lib"
+  },
+  {
+    "query": "My timer tests spend most of their time sleeping. How can I run them with a virtual clock?",
+    "topics": ["concurrency"],
+    "pattern": "blood test --engine vm.*sleep.*virtual time"
+  },
+  {
+    "query": "I fetch http and it pulls in schedule. How do I grant schedule access to just the clock through http?",
+    "topics": ["packages"],
+    "pattern": "Grant .*via: \\[\"http\", \"schedule\"\\].*caps: \\[\\.Clock\\]"
+  },
+  {
+    "query": "Which failures does std.num.parse_u64 declare for bad digits and numbers that are too large?",
+    "topics": ["std"],
+    "pattern": "parse_u64\\(str\\).*fails \\{ Malformed, std\\.Overflow \\}"
+  },
+  {
+    "query": "What is the return type of Vec.pop and what failure should I handle for an empty vector?",
+    "topics": ["std"],
+    "pattern": "\\.pop\\(\\)->T fails \\{ NotFound \\}"
+  },
+  {
+    "query": "What does std.sys.Process.run return and which failures does its signature list?",
+    "topics": ["std"],
+    "pattern": "run\\(std\\.sys\\.command\\(str\\)\\)->std\\.sys\\.Output fails \\{ std\\.sys\\.IoError, std\\.sys\\.Nonzero \\}"
+  },
+  {
+    "query": "For Atomic.compare_exchange, what order do the arguments go in and what pair comes back?",
+    "topics": ["concurrency"],
+    "pattern": "compare_exchange\\(expected, desired, ok, fail\\) -> \\(T, bool\\)"
+  },
+  {
+    "query": "How do I fix the CLI refusal '--read-only-store needs an accepted head' on a fresh checkout?",
+    "topics": ["traps"],
+    "pattern": "--read-only-store needs an accepted head.*blood check.*first"
+  },
+  {
+    "query": "Does @overflow(wrap) prevent a division_by_zero trap or a trap on signed MIN divided by -1?",
+    "topics": ["traps"],
+    "pattern": "@overflow\\(wrap\\).*?/ 0.*MIN / -1.*still trap"
+  }
+]

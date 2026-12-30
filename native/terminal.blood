@@ -1,0 +1,72 @@
+namespace native
+
+pub fn prompt_line(label: str) -> str needs { std.sys.Stdio } {
+    let .Ok(_) = try std.sys.Stdio.write_out(std.text.escape_term_hazards(label)) else { return "" }
+    // Leave subsequent answers in stdin even when several lines arrive in one pipe write.
+    let input = std.bytes.Bytes.new()
+    loop {
+        let .Ok(count) = try std.sys.Stdio.read_in_max(mut input, 1) else { return "" }
+        if count == 0 { break }
+        if input.view_of()[input.len() - 1] == 10 {
+            input.truncate(input.len() - 1)
+            if input.len() > 0 && input.view_of()[input.len() - 1] == 13 {
+                input.truncate(input.len() - 1)
+            }
+            break
+        }
+    }
+    input.into_str() ?? ""
+}
+
+priv fn block(label: str, body: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str(std.text.escape_term_hazards(label))
+    out.push_str("\n")
+    for line in body.lines() {
+        out.push_str(std.text.escape_term_hazards(line))
+        out.push_str("\n")
+    }
+    out.into_str_lossy()
+}
+
+pub fn display(label: str, body: str) needs { std.sys.Stdio } {
+    let .Ok(_) = try std.sys.Stdio.write_out(block(label, body)) else {
+        std.sys.Stdio.eprintln("Could not write terminal output.")
+        return
+    }
+}
+
+priv fn preview(before: str, after: str) -> str {
+    let old = before.split("\n")
+    let updated = after.split("\n")
+    let start: u64 = 0
+    while start < old.len() && start < updated.len() && old[start] == updated[start] {
+        start += 1
+    }
+    let left = old.len()
+    let right = updated.len()
+    while left > start && right > start && old[left - 1] == updated[right - 1] {
+        left -= 1
+        right -= 1
+    }
+    let out = std.bytes.Bytes.new()
+    for i in start..left {
+        out.push_str("- ")
+        out.push_str(std.text.escape_term_hazards(old[i]))
+        out.push_str("\n")
+    }
+    for i in start..right {
+        out.push_str("+ ")
+        out.push_str(std.text.escape_term_hazards(updated[i]))
+        out.push_str("\n")
+    }
+    out.into_str_lossy()
+}
+
+pub fn approve_edit(path: str, before: str, after: str) -> bool needs { std.sys.Stdio } {
+    if before == after { return false }
+    let name = std.text.escape_term_hazards(path)
+    let changes = preview(before, after)
+    let .Ok(_) = try std.sys.Stdio.write_out("Edit $name\n$changes") else { return false }
+    prompt_line("Apply edit? [y/N] ") == "y"
+}

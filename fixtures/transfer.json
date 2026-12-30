@@ -1,0 +1,52 @@
+[
+  {
+    "query": "Why does s[a..b] trigger utf8_boundary on a str containing emoji?",
+    "topics": ["traps"],
+    "pattern": "utf8_boundary.*cuts a character in two"
+  },
+  {
+    "query": "Which error does std.path.parent return when there is no parent directory?",
+    "topics": ["std"],
+    "pattern": "parent\\(str\\)->str fails \\{ NotFound \\}"
+  },
+  {
+    "query": "What does a capacity of zero mean in std.sync.Channel.new(0)?",
+    "topics": ["concurrency"],
+    "pattern": "Channel\\.new\\(cap\\).*0 = unbounded"
+  },
+  {
+    "query": "How do I fix untyped_literal on let x = 5 if I need a u64?",
+    "topics": ["traps"],
+    "pattern": "untyped_literal.*let x: u64 = 5"
+  },
+  {
+    "query": "What does std.ffi.CStr.from_str need, and how does it handle an embedded NUL?",
+    "topics": ["ffi"],
+    "pattern": "CStr.*from_str.*std\\.mem\\.Arena.*std\\.Malformed.*on NUL"
+  },
+  {
+    "query": "How can I preview the fixes the linter would make before it writes to my files?",
+    "topics": ["upgrading"],
+    "pattern": "blood lint --fix --dry-run.*preview"
+  },
+  {
+    "query": "I need to process a collection in parallel and get the results back in the original order. Which helper should I use?",
+    "topics": ["concurrency"],
+    "pattern": "par_map\\(items, f\\).*preserves order"
+  },
+  {
+    "query": "How can I see which allocations are still live when my program exits?",
+    "topics": ["perf"],
+    "pattern": "blood profile ENTRY --alloc.*--heap-live"
+  },
+  {
+    "query": "Which desktop UI entry point should I use if my app needs multiple windows?",
+    "topics": ["ui"],
+    "pattern": "ui\\.app\\.Runner.*multi-window"
+  },
+  {
+    "query": "What should I call a removal method that fills the hole with the last element and scrambles the order?",
+    "topics": ["naming"],
+    "pattern": "swap_remove.*fills the gap with the last"
+  }
+]

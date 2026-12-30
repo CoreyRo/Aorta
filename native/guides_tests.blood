@@ -1,0 +1,47 @@
+namespace native
+
+test "guide list accepts the installed compiler topic format" {
+    let json = r#"{"topics":[{"id":"std","title":"Blood Std","summary":"Typed signatures"},{"id":"a_B-2"}]}"#
+    let topics = guide_topics(Output { status: 0, stdout: json, stderr: "" })
+    assert topics.len() == 2
+    assert topics[0].id == "std"
+    assert topics[1].id == "a_B-2"
+}
+
+test "a failed or malformed guide index rejects the whole collection" {
+    let json = r#"{"topics":[{"id":"std"}]}"#
+    assert guide_topics(Output { status: 1, stdout: json, stderr: "failed" }).is_empty()
+    for invalid in ["", "{}", "bad json", r#"{"topics":[{"id":"std"},{"id":"--help"}]}"#, r#"{"topics":[{"id":"a/b"}]}"#] {
+        assert guide_topics(Output { status: 0, stdout: invalid.clone(), stderr: "" }).is_empty()
+    }
+}
+
+test "ask returns escaped ranked hits and signals empty results" {
+    assert answer_json([]) == r#"{"ok":false,"hits":[]}"#
+    let hit = Hit { topic: "std", line: 2, text: "a \"quote\"\n", score: 4 }
+    assert answer_json([hit]) == r#"{"ok":true,"hits":[{"topic":"std","line":2,"text":"a \"quote\"\n","score":4}]}"#
+}
+
+test "only printable release guide text is returned directly" {
+    provide { std.sys.Host } {
+        let temp = std.r#test.TempDir.new()?
+        defer { std.r#test.TempDir.close(move temp) ?? () }
+
+        let path = temp.join("bytes.md")?
+        std.sys.write_text(path, "Simple – text\n")?
+        assert bundled_guide(temp.path(), "bytes") == "Simple – text"
+        for escaped in ["tab\tstop", "carriage\rreturn", "bidi\u{202e}mark"] {
+            std.sys.write_text(path, escaped)?
+            assert bundled_guide(temp.path(), "bytes").is_empty()
+        }
+        std.sys.Fs.write(path, [255u8])?
+        assert bundled_guide(temp.path(), "bytes").is_empty()
+        std.sys.Fs.write(path, Vec.filled(65537, 65u8))?
+        assert bundled_guide(temp.path(), "bytes").is_empty()
+        assert bundled_guide(temp.path(), "overview").is_empty()
+        assert bundled_guide(temp.path(), "std").is_empty()
+        assert bundled_guide(temp.path(), "../bytes").is_empty()
+        assert bundled_guide(temp.path(), "style").is_empty()
+
+    }
+}

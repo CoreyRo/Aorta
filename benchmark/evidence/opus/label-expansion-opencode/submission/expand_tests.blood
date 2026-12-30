@@ -1,0 +1,55 @@
+namespace labels
+
+test "escaped names are not substituted" {
+    assert expand("{{name}", "Oak") == "{name}"
+    assert expand("{{name}}", "Oak") == "{name}}"
+    assert expand("{{{name}", "Oak") == "{Oak"
+    assert expand("{{{{name}", "Oak") == "{{name}"
+    assert expand("{{{{{name}}}", "Oak") == "{{Oak}}"
+}
+
+test "supplied name is verbatim" {
+    assert expand("{name}", "{{x}}") == "{{x}}"
+    assert expand("{name}{name}", "{name}") == "{name}{name}"
+    assert expand("{name}{name}", "{") == "{{"
+    assert expand("{name}name}", "{") == "{name}"
+    assert expand("{{{name}", "{") == "{{"
+    assert expand("a{name}b", "") == "ab"
+}
+
+test "other text is literal" {
+    assert expand("", "Oak") == ""
+    assert expand("{", "Oak") == "{"
+    assert expand("{{", "Oak") == "{"
+    assert expand("{{{", "Oak") == "{{"
+    assert expand("}} }", "Oak") == "}} }"
+    assert expand("{name", "Oak") == "{name"
+    assert expand("{nam{name}", "Oak") == "{namOak"
+    assert expand("{other} { name } {Name} {}", "Oak") == "{other} { name } {Name} {}"
+    assert expand(" \t{name}\n ", "Oak") == " \tOak\n "
+}
+
+test "unicode is preserved" {
+    assert expand("é{name}木{{🌳{ü}", "Žofie🌲") == "éŽofie🌲木{🌳{ü}"
+}
+
+test "batch results are independent and inputs unchanged" {
+    let templates: Vec<str> = ["", "{name}", "{{name}", "{name}", ""]
+    let name = "{{X"
+    let result = labels(templates, name)
+    assert result.len() == 5
+    result[1].push("!")
+    result[0].push("?")
+    assert result[0] == "?"
+    assert result[1] == "{{X!"
+    assert result[2] == "{name}"
+    assert result[3] == "{{X"
+    assert result[4] == ""
+    assert name == "{{X"
+    assert templates.len() == 5
+    assert templates[0] == ""
+    assert templates[1] == "{name}"
+    assert templates[2] == "{{name}"
+    assert templates[3] == "{name}"
+    assert templates[4] == ""
+}

@@ -1,0 +1,125 @@
+namespace native
+
+priv const SOURCE_LIMIT: u64 = 1048576
+
+priv fn valid_source_component(part: str) -> bool {
+    if part.is_empty() || part.len() > 255 || part.starts_with(".") || part.ends_with(".") { return false }
+    for i in 0..part.len() {
+        let b = part.byte(i)
+        if !std.text.is_ascii_alnum(b) && b != 45 && b != 95 && b != 46 { return false }
+    }
+    let stem = std.text.ascii_lower_str(part.split(".")[0])
+    if stem == "con" || stem == "prn" || stem == "aux" || stem == "nul" { return false }
+    if stem.len() == 4 && (stem.starts_with("com") || stem.starts_with("lpt")) {
+        return !std.text.is_ascii_digit(stem.byte(3))
+    }
+    true
+}
+
+priv fn source_allowed(path: str, edit: bool) -> bool {
+    if path.is_empty() || path.len() > 1024 { return false }
+    let parts = path.split("/")
+    for part in parts {
+        if !valid_source_component(part) { return false }
+    }
+    let leaf = parts[parts.len() - 1]
+    let lower = std.text.ascii_lower_str(leaf)
+    if lower == "package.blood" || lower == "workspace.blood" { return !edit }
+    leaf.ends_with(".blood") || (!edit && (leaf == "README.md" || leaf == "AGENTS.md"))
+}
+
+priv fn source_parents(path: str) -> bool needs { std.sys.Fs } {
+    for i in 0..path.len() {
+        if path.byte(i) == 47 {
+            let st = std.sys.Fs.lstat(path[0..i]) catch { std.sys.IoError { .. } => return false }
+            if !(st.kind is .Dir) { return false }
+        }
+    }
+    true
+}
+
+priv fn source_snapshot(path: str) -> Option<str> needs { std.sys.Fs } {
+    if !source_parents(path) { return .None }
+    let st = std.sys.Fs.lstat(path) catch { std.sys.IoError { .. } => return .None }
+    if !(st.kind is .File) || st.nlink > 1 || st.len > SOURCE_LIMIT { return .None }
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(path, SOURCE_LIMIT) catch { std.sys.IoError { .. } => return .None }
+    let value = bytes.to_str() catch { std.Malformed { .. } => return .None }
+    let current = std.sys.Fs.lstat(path) catch { std.sys.IoError { .. } => return .None }
+    if current != st || !source_parents(path) { return .None }
+    .Some(value)
+}
+
+pub fn read_source(path: str) -> str needs { std.sys.Fs } {
+    if !source_allowed(path, false) { return "ERROR: expected a project-relative Blood source or project document." }
+    source_snapshot(path) ?? "ERROR: expected a readable UTF-8 regular file of at most 1 MiB without linked path components."
+}
+
+priv fn missing_source(path: str) -> bool needs { std.sys.Fs } {
+    if !source_parents(path) { return false }
+    let _ = std.sys.Fs.lstat(path) catch { e => return e.kind is .NotFound }
+    false
+}
+
+priv fn edit_excerpt(value: str) -> str {
+    if value.len() <= 800 { return value.clone() }
+    let end = value.floor_char_boundary(800)
+    "${value[0..end]}…"
+}
+
+pub fn edit_source(path: str, before: str, after: str, apply: bool, expected: Option<str> = .None) -> str needs { std.sys.Fs } {
+    if !source_allowed(path, true) { return "ERROR: expected a writable project-relative .blood source path." }
+    if before.len() > SOURCE_LIMIT || after.len() > SOURCE_LIMIT { return "ERROR: edit exceeds 1 MiB." }
+    if before == after { return "ERROR: before and after are identical." }
+    let create = before.is_empty() && expected.is_none()
+    let original: str = if create {
+        if !missing_source(path) { return "ERROR: an empty before requires an absent file in an existing project directory." }
+        ""
+    } else {
+        let .Some(value) = source_snapshot(path) else { return "ERROR: source unavailable, linked, oversized, or invalid UTF-8." }
+        value
+    }
+    if expected is .Some(snapshot) {
+        if original != snapshot { return "ERROR: source changed since preview." }
+        if before.is_empty() && !snapshot.is_empty() { return "ERROR: an empty before requires an empty source." }
+    }
+    let updated: str = if before.is_empty() { after.clone() } else {
+        let start = original.find(before) catch { std.NotFound { .. } => return "ERROR: before does not match the current source." }
+        let step = std.text.decode_char(original, start).len
+        if (try original.find_from(before, start + step)).is_ok() { return "ERROR: before matches more than once." }
+        if original.len() - before.len() + after.len() > SOURCE_LIMIT { return "ERROR: result exceeds 1 MiB." }
+        original.replace(before, after)
+    }
+    if !apply { return "PREVIEW: $path\n- ${edit_excerpt(before)}\n+ ${edit_excerpt(after)}" }
+    if create {
+        let fd = std.sys.Fs.open(path, .CreateNew) catch { std.sys.IoError { .. } => return "ERROR: could not exclusively create new source." }
+        let identity = (try std.sys.Fs.stat_fd(fd)).ok()
+        let write_result = try std.sys.Fs.write_all(fd, updated)
+        let close_result = try std.sys.Fs.close(move fd)
+        if write_result.is_err() || close_result.is_err() {
+            if identity is .Some(opened) {
+                if (try std.sys.Fs.lstat(path)).ok() is .Some(current) {
+                    if opened.file_id().is_some() && opened.file_id() == current.file_id() && source_parents(path) {
+                        std.sys.Fs.remove(path) catch { std.sys.IoError { .. } => return "ERROR: failed writing and removing incomplete new source." }
+                        return "ERROR: failed writing new source."
+                    }
+                }
+            }
+            return "ERROR: failed writing and removing incomplete new source."
+        }
+        return "OK: $path"
+    }
+    let st = std.sys.Fs.lstat(path) catch { std.sys.IoError { .. } => return "ERROR: source changed before staging." }
+    let mode = st.mode.to_u32() & 511
+    let staged = std.sys.AtomicFile.create(path, mode) catch { std.sys.IoError { .. } => return "ERROR: could not stage edit." }
+    let write_result = try staged.write_all(updated)
+    if write_result.is_err() {
+        std.sys.AtomicFile.abort(move staged)
+        return "ERROR: could not write staged edit."
+    }
+    if source_snapshot(path) != .Some(original) {
+        std.sys.AtomicFile.abort(move staged)
+        return "ERROR: source changed during edit."
+    }
+    std.sys.AtomicFile.commit(move staged) catch { std.sys.IoError { .. } => return "ERROR: could not publish replacement." }
+    "OK: $path"
+}

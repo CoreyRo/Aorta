@@ -1,0 +1,62 @@
+namespace native
+
+priv fn successful_test_report() -> str {
+    r#"{"ok":true,"exit_code":0,"listing":false,"choices":[{"name":"demo.test","cached":false,"observation":{"ran":1,"budget_reached":false,"stop":"Complete"}}],"refusals":[],"picked":1,"executed":1,"cached":0,"passed":1,"failed":0,"skipped":0,"refused":0,"omitted":0}"#
+}
+
+test "check requires a clean structured compiler report and successful process" {
+    let clean = r#"{"ok":true,"stage":"check","diagnostics":[]}"#
+    assert verdict("check", 0, clean, "").ok
+    assert !verdict("check", 1, clean, "").ok
+    assert !verdict("check", 0, clean.replace("check", "load"), "").ok
+    assert !verdict("check", 0, "${clean} trailing", "").ok
+    assert !verdict("check", 0, r#"{"extra":{"ok":true},"stage":"check","diagnostics":[]}"#, "").ok
+    let bad = verdict("check", 2, r#"{"error":"cache_io","message":"permission denied"}"#, "stderr")
+    assert bad.diagnostics.contains("permission denied")
+    assert bad.diagnostics.contains("stderr")
+}
+
+test "diagnostics limit count and preserve valid UTF-8 at the size limit" {
+    let message = ""
+    for _ in 0..400 { message.push("🙂") }
+    let report = std.json.encode(Vec.filled(12, message))
+    let bad = verdict("check", 1, "{\"ok\":false,\"stage\":\"check\",\"diagnostics\":$report}", "")
+    assert !bad.ok && bad.diagnostics.len() == 8
+    assert bad.diagnostics[0].len() <= 800 && bad.diagnostics[0].ends_with("…")
+    assert bad.counts.lookup("diagnostics") == .Some(12)
+}
+
+test "lint validates summary type totals and severity" {
+    let report = r#"{"schema_version":1,"findings":[{"rule":"example","severity":"advice"}],"count":1,"errors":0,"warnings":0,"advice":1}"#
+    assert verdict("lint", 0, report, "").ok
+    assert !verdict("lint", 0, report.replace("severity\":\"advice", "severity\":\"warning"), "").ok
+    assert !verdict("lint", 0, report.replace("warnings\":0", "warnings\":1"), "").ok
+    assert !verdict("lint", 0, report.replace("count\":1", "count\":0"), "").ok
+    assert !verdict("lint", 0, report.replace("errors\":0", "errors\":\"0\""), "").ok
+}
+
+test "executed and cached complete selections must reconcile with all test counts" {
+    let report = successful_test_report()
+    assert verdict("test", 0, report, "").ok
+    let cached = report.replace("executed\":1", "executed\":0").replace("cached\":0", "cached\":1").replace("cached\":false", "cached\":true")
+    let result = verdict("test", 0, cached, "")
+    assert result.ok && result.counts.lookup("cached") == .Some(1)
+    for invalid in [
+        report.replace("passed\":1", "passed\":0"),
+        report.replace("failed\":0", "failed\":1"),
+        report.replace("listing\":false", "listing\":true"),
+        report.replace("picked\":1", "picked\":0"),
+        report.replace("refusals\":[]", "refusals\":[1]"),
+        report.replace("Complete", "TimedOut"),
+        report.replace("budget_reached\":false", "budget_reached\":true"),
+        report.replace("ran\":1", "ran\":0"),
+        report.replace("cached\":false", "cached\":true"),
+        report.replace("executed\":1", "executed\":9007199254740992"),
+        cached.replace("cached\":1", "cached\":0"),
+        "{}", "[]", "", "not json",
+    ] { assert !verdict("test", 0, invalid, "").ok }
+    let failure = report.replace("Complete\"", "Failed\",\"detail\":\"assertion failed\"")
+    assert verdict("test", 1, failure, "").diagnostics[0].contains("assertion failed")
+}
+
+

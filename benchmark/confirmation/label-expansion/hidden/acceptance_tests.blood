@@ -1,0 +1,30 @@
+namespace labels
+
+test "escaped names and brace runs" {
+    assert expand("{{name}", "Z") == "{name}"
+    assert expand("{{{name}{{{{name}", "Z") == "{Z{{name}"
+}
+
+test "replacement is opaque" {
+    assert expand("{name}|{name}", "{{{name}") == "{{{name}|{{{name}"
+}
+
+test "unicode and malformed tokens are literal" {
+    assert expand("é🌵{other}{{/{name} }{nam", "名") == "é🌵{other}{/名 }{nam"
+    assert expand("{na{name}me}", "") == "{name}"
+}
+
+test "batch retains independent results" {
+    let source: Vec<str> = ["{{", "{name}!", "{other}", ""]
+    let name = "{{"
+    let results = labels(source, name)
+    assert results.len() == 4
+    results[0].push("more")
+    assert results[0] == "{more"
+    assert results[1] == "{{!"
+    assert results[2] == "{other}"
+    assert results[3] == ""
+    assert source[0] == "{{"
+    assert source[1] == "{name}!"
+    assert name == "{{"
+}

@@ -1,0 +1,20 @@
+namespace sample
+
+pub struct Entry {
+    pub label: str
+    pub timestamp: u64
+}
+
+pub fn record(mut entries: Vec<Entry>, move label: str) needs { std.sys.Clock } {
+    entries.push(Entry { label: move label, timestamp: std.sys.Clock.now() })
+}
+
+pub fn labels_since(entries: Vec<Entry>, cutoff: u64) -> Vec<str> {
+    let labels: Vec<str> = []
+    for entry in entries {
+        if entry.timestamp >= cutoff {
+            labels.push(entry.label.clone())
+        }
+    }
+    labels
+}

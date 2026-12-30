@@ -1,0 +1,51 @@
+{
+  "model": "claude-opus-5-6",
+  "resolved_model": "claude-opus-5-6",
+  "model_source": "Pi assistant event",
+  "usage": {
+    "input_tokens": 116664,
+    "output_tokens": 2750,
+    "cached_input_tokens": 82596,
+    "cache_creation_input_tokens": 34054
+  },
+  "usage_records": 6,
+  "turns_started": 6,
+  "usage_complete": true,
+  "estimated_usd": 0.3440072,
+  "tool_calls": 12,
+  "arm": "pi",
+  "candidate_test_engine": "vm",
+  "reasoning_effort": "low",
+  "exit_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 32.308,
+  "judge": {
+    "pass": true,
+    "status": "passed",
+    "compilerVersion": "0.0.28",
+    "check": {
+      "exitCode": 0,
+      "pass": true
+    },
+    "lint": {
+      "errors": 0,
+      "pass": true,
+      "warnings": 0,
+      "exitCode": 0
+    },
+    "test": {
+      "hiddenExecuted": 4,
+      "omitted": 0,
+      "executed": 6,
+      "failed": 0,
+      "exitCode": 0,
+      "pass": true,
+      "skipped": 0,
+      "passed": 6,
+      "refused": 0,
+      "publicExecuted": 2
+    },
+    "error": null
+  },
+  "completed_pass": true
+}

@@ -1,0 +1,12 @@
+/bin/
+/dist/
+/benchmark/results/
+.blood/
+.blood-cache/
+*.exe
+*.dll
+*.pdb
+*.log
+.env
+.env.*
+node_modules/

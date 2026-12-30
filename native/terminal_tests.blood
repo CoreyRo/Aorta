@@ -1,0 +1,30 @@
+namespace native
+
+test "terminal prompts consume one answer at a time" {
+    provide { std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("café\r\nnext\nlast")
+        assert prompt_line("> ") == "café"
+        assert prompt_line("> ") == "next"
+        assert prompt_line("> ") == "last"
+        assert prompt_line("> ") == ""
+        assert (std.sys.Stdio.Capture.stdout_text() ?? "") == "> > > > "
+    }
+}
+
+test "terminal display keeps lines and escapes hostile output" {
+    provide { std.sys.Stdio.Capture } {
+        display("Result\u{1b}", "a\nb\r\u{9b}31m\u{7}\n")
+        assert (std.sys.Stdio.Capture.stdout_text() ?? "") == "Result\\x1b\na\nb\\r\\u{009b}31m\\x07\n"
+    }
+}
+
+test "terminal approval shows the complete changed region and requires y" {
+    provide { std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("y\nY\nyes\n\n")
+        assert approve_edit("a\u{1b}.blood", "same\nold\nend", "same\nnew\nmore\nend")
+        assert (std.sys.Stdio.Capture.stdout_text() ?? "") == "Edit a\\x1b.blood\n- old\n+ new\n+ more\nApply edit? [y/N] "
+        for _ in 0..4 {
+            assert !approve_edit("a", "one", "two")
+        }
+    }
+}

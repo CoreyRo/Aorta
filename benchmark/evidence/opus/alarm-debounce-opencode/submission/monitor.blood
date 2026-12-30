@@ -1,0 +1,21 @@
+namespace alarm
+
+pub struct Monitor {
+    pub active: bool
+    pub pending: u64
+}
+
+pub fn observe(mut monitor: Monitor, high: bool, threshold: u64) -> bool {
+    if high == monitor.active {
+        monitor.pending = 0
+        return false
+    }
+    // Compare against threshold - 1 so that pending + 1 is never computed at u64 max.
+    if threshold <= 1 || monitor.pending >= threshold - 1 {
+        monitor.active = high
+        monitor.pending = 0
+        return true
+    }
+    monitor.pending += 1
+    return false
+}

@@ -1,0 +1,127 @@
+namespace native
+
+// JavaScript counts UTF-16 units. Keep complete Unicode scalars at the cutoff.
+priv fn navigation_limit(value: str, limit: u64) -> u64 {
+    if value.len() <= limit { return value.len() }
+    let units: u64 = 0
+    let offset: u64 = 0
+    while offset < value.len() {
+        let next = std.text.decode_char(value, offset)
+        units += if next.len == 4 { 2 } else { 1 }
+        if units > limit { break }
+        offset += next.len
+    }
+    offset
+}
+
+priv fn compact_navigation(text: str) -> str {
+    let value = text.trim().replace("\r\n", "\n")
+    if navigation_limit(value, 2000) == value.len() { return value }
+    let end = navigation_limit(value, 1998)
+    let prefix = value[0..end]
+    "$prefix\n…"
+}
+
+priv fn inspect_navigation(result: Output, command: str) -> str {
+    if result.status == 0 { return compact_navigation(result.stdout) }
+    if !result.stderr.trim().is_empty() { return compact_navigation(result.stderr) }
+    if !result.stdout.trim().is_empty() { return compact_navigation(result.stdout) }
+    "blood $command failed"
+}
+
+@derive(std.Json)
+priv struct NavigationError {
+    pub ok: bool,
+    pub error: str,
+    @std.Json(omit_empty)
+    pub signature: str,
+}
+
+priv fn navigation_error(message: str) -> str {
+    std.json.encode(NavigationError { ok: false, error: message.clone(), signature: "" })
+}
+
+@derive(std.Json)
+priv struct WorkspaceMap {
+    pub ok: bool,
+    pub map: str,
+}
+
+@derive(std.Json)
+priv struct SymbolContext {
+    pub ok: bool,
+    pub signature: str,
+    pub callers: str,
+}
+
+pub fn navigate(exe: str, symbol: str) -> str needs { std.sys.Process } {
+    if symbol.is_empty() {
+        let result = run(exe, ["map", "--sig", "--limit", "60", "--no-color"])
+        let value = inspect_navigation(result, "map")
+        if result.status != 0 { return navigation_error(value) }
+        return std.json.encode(WorkspaceMap { ok: true, map: value })
+    }
+    let name = symbol.trim()
+    if name.is_empty() || name.starts_with("-") || name.contains("\u{0}") {
+        return navigation_error("Expected a Blood symbol name.")
+    }
+    let definition = run(exe, ["show", "--sig", name.clone(), "--no-color"])
+    let signature = inspect_navigation(definition, "show")
+    if definition.status != 0 { return navigation_error(signature) }
+    let result = run(exe, ["show", "--callers", name, "--no-color"])
+    let callers = inspect_navigation(result, "show")
+    if result.status != 0 {
+        return std.json.encode(NavigationError { ok: false, error: callers, signature: signature })
+    }
+    std.json.encode(SymbolContext { ok: true, signature: signature, callers: callers })
+}
+
+@derive(std.Json)
+priv struct Probe {
+    pub argv: Vec<str>,
+    pub status: i32,
+    pub empty: bool,
+    pub output: str,
+    pub truncated: bool,
+}
+
+priv fn reuse_probe(args: Vec<str>, result: Output) -> Probe {
+    let value = std.text.join([result.stdout.clone(), result.stderr.clone()], "\n").trim()
+    let end = navigation_limit(value, 3000)
+    Probe {
+        argv: args.clone(),
+        status: result.status,
+        empty: value.starts_with("error: no match for ") || value.starts_with("no first-party packages match "),
+        output: value[0..end].clone(),
+        truncated: end < value.len(),
+    }
+}
+
+@derive(std.Json)
+priv struct ReuseResult {
+    pub ok: bool,
+    pub probes: Vec<Probe>,
+}
+
+pub fn reuse(exe: str, keyword: str) -> str needs { std.sys.Process } {
+    let query = keyword.trim()
+    if query.is_empty() { return navigation_error("Expected a Blood keyword.") }
+    for i in 0..query.len() {
+        if !std.text.is_ascii_alnum(query.byte(i)) && query.byte(i) != '_' {
+            return navigation_error("Expected a Blood keyword.")
+        }
+    }
+    let commands: Vec<Vec<str>> = [
+        ["pkg", "search", query.clone()],
+        ["map", "--sig", "std.*$query*"],
+        ["map", "--sig", "*$query*", "--limit", "40"],
+    ]
+    let probes: Vec<Probe> = []
+    let ok = true
+    for args in commands {
+        let probe = reuse_probe(args, run(exe, args))
+        if probe.status != 0 && !probe.empty { ok = false }
+        probes.push(probe)
+    }
+    std.json.encode(ReuseResult { ok: ok, probes: probes })
+}

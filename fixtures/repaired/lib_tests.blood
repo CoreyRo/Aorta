@@ -1,0 +1,54 @@
+namespace sample
+
+test "latest_label returns None for an empty recorder" {
+    let entries: Vec<Entry> = []
+    assert latest_label(entries).is_none()
+}
+
+test "latest_label owns its result and preserves the entries" {
+    provide { std.sys.Clock.Fixed } {
+        let entries: Vec<Entry> = []
+        record(mut entries, "start")
+        record(mut entries, "a label longer than inline storage")
+        let label = latest_label(entries)
+        assert entries.len() == 2
+        entries.clear()
+        assert label is .Some(value) && value == "a label longer than inline storage"
+    }
+}
+
+test "record samples the clock for each event" {
+    provide { std.sys.Clock.Test } {
+        let entries: Vec<Entry> = []
+        std.sys.Clock.Test.advance(std.time.nanos(12))
+        record(mut entries, "start")
+        record(mut entries, "ready")
+        std.sys.Clock.Test.advance(std.time.nanos(5))
+        record(mut entries, "stop")
+        assert entries[0].timestamp == 12
+        assert entries[1].timestamp == 12
+        assert entries[2].timestamp == 17
+    }
+}
+
+test "record preserves insertion order" {
+    provide { std.sys.Clock.Fixed } {
+        let entries: Vec<Entry> = []
+        record(mut entries, "start")
+        record(mut entries, "stop")
+        assert entries.len() == 2
+        assert entries[0].label == "start"
+        assert entries[1].label == "stop"
+    }
+}
+
+test "record captures elapsed time" {
+    provide { std.sys.Clock.Test } {
+        let entries: Vec<Entry> = []
+        record(mut entries, "start")
+        std.sys.Clock.Test.advance(std.time.nanos(7))
+        record(mut entries, "stop")
+        assert entries[0].timestamp == 0
+        assert entries[1].timestamp == 7
+    }
+}

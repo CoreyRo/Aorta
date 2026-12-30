@@ -1,0 +1,27 @@
+namespace fieldtest
+
+test "unique_labels keeps the first occurrence with exact case" {
+    let labels: Vec<str> = ["z", "A", "z", "", "a", "A", ""]
+    let result = unique_labels(labels)
+    assert result.len() == 4
+    assert result[0] == "z"
+    assert result[1] == "A"
+    assert result[2] == ""
+    assert result[3] == "a"
+}
+
+test "unique_labels owns its strings independently of the input" {
+    let label = "red"
+    label.push(" fox")
+    let labels: Vec<str> = [label, "red fox"]
+    let result = unique_labels(labels)
+    assert labels.len() == 2
+    labels.clear()
+    assert result.len() == 1
+    assert result[0] == "red fox"
+}
+
+test "unique_labels accepts empty input" {
+    let labels: Vec<str> = []
+    assert unique_labels(labels).is_empty()
+}

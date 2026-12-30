@@ -1,0 +1,13 @@
+namespace labels
+
+test "ordinary repeated names" {
+    assert expand("Box {name} / {name}", "Oak") == "Box Oak / Oak"
+}
+
+test "batch preserves order" {
+    let result = labels(["", "{name}", "end"], "X")
+    assert result.len() == 3
+    assert result[0] == ""
+    assert result[1] == "X"
+    assert result[2] == "end"
+}

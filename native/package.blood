@@ -1,0 +1,5 @@
+Package {
+    name: "native"
+    version: "0.1.0"
+    entry: "native.main"
+}

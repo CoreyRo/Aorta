@@ -1,0 +1,16 @@
+namespace native
+
+test "prepare rejects unsafe or ambiguous queries before invoking the compiler" {
+    provide { std.sys.Host } {
+        for bad in ["", "--sig", "two words", "a..b", ".a", "b.", "a/b", "a\u{0}b"] {
+            assert prepare("", bad) == navigation_error("Expected one keyword or dotted Blood symbol.")
+        }
+        assert prepare_query("std.text.join")
+        assert prepare_query("prepare_query")
+    }
+}
+
+test "prepare caps text on scalar boundaries" {
+    assert prepare_clip("abcd🤝tail", 9) == "abcd…"
+    assert prepare_clip("hello", 5) == "hello"
+}

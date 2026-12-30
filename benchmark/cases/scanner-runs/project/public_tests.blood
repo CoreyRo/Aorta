@@ -1,0 +1,9 @@
+namespace scanner
+
+test "empty feed" {
+    assert run_lengths([]).is_empty()
+}
+
+test "single repeated label" {
+    assert run_lengths(["gate", "gate"]) == [2]
+}

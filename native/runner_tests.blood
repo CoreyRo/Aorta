@@ -1,0 +1,18 @@
+namespace native
+
+test "runner captures compiler version" {
+    provide { std.sys.Host } {
+        let result = run(compiler_path(), ["-V"])
+        assert result.status == 0
+        assert result.stdout.contains("blood")
+    }
+}
+
+test "runner preserves compiler JSON on a failed command" {
+    provide { std.sys.Host } {
+        let result = run(compiler_path(), ["--json", "unknown runner verb"])
+        assert result.status == 2
+        assert result.stdout.contains("\"verb\":\"unknown runner verb\"")
+    }
+}
+

@@ -1,0 +1,82 @@
+[
+  {
+    "query": "My greeting prints the user object followed by a literal dot and field name. How do I interpolate the field itself?",
+    "topics": ["language"],
+    "pattern": "\\$\\{user\\.name\\}.*\\$user\\.name.*text `\\.name`"
+  },
+  {
+    "query": "I need a multiply and add with only one rounding step for double precision. Which function should I call?",
+    "topics": ["language"],
+    "pattern": "std\\.f64\\.fma.*one rounding"
+  },
+  {
+    "query": "How can I inspect the assembly for just one function in my program?",
+    "topics": ["perf"],
+    "pattern": "blood profile ENTRY --fn SUBSTR --asm"
+  },
+  {
+    "query": "I'm reusing a vector as scratch space between frames. How can I empty it and keep its capacity?",
+    "topics": ["perf"],
+    "pattern": "v\\.clear\\(\\).*keep capacity"
+  },
+  {
+    "query": "I want the compiler to spend fewer CPU cores on compilation. Which environment variable sets the worker count?",
+    "topics": ["perf"],
+    "pattern": "BLOOD_JOBS.*compiler workers"
+  },
+  {
+    "query": "My two mirror servers sometimes return errors. How do I take the first successful response, and which error wins if both fail?",
+    "topics": ["concurrency"],
+    "pattern": "race_ok.*first success, else first error"
+  },
+  {
+    "query": "How do I include packages nested several directories deep under a single workspace folder?",
+    "topics": ["packages"],
+    "pattern": "pkg\\/\\*` is one level.*pkg\\/\\*\\*` all"
+  },
+  {
+    "query": "How can I preview adding a dependency from the offline catalog before changing my manifest?",
+    "topics": ["packages"],
+    "pattern": "blood pkg add NAME --dry-run"
+  },
+  {
+    "query": "What does Percent.check(n) return for a type declared with a where constraint?",
+    "topics": ["language"],
+    "pattern": "Percent\\.check\\(n\\).*Option"
+  },
+  {
+    "query": "In a try block's catch clause, how do I use a wildcard arm to propagate all the other failures?",
+    "topics": ["language"],
+    "pattern": "pass others on: `_ => \\?`"
+  },
+  {
+    "query": "What does the offset: 5 label in list(\"ab\", offset: 5) expand to?",
+    "topics": ["language"],
+    "pattern": "list\\(\"ab\", \\.\\{ offset: 5 \\}\\)"
+  },
+  {
+    "query": "How do I relax the implicit Discard bound on a generic fn so it accepts linear values?",
+    "topics": ["language"],
+    "pattern": "\\?Discard` accepts linear values"
+  },
+  {
+    "query": "When can I return a slice of a borrowed str, and how do I store an owned copy in a Vec<str>?",
+    "topics": ["ownership"],
+    "pattern": "return a slice of a borrowed parameter.*Vec<str>.*s\\[a\\.\\.b\\]\\.clone\\(\\)"
+  },
+  {
+    "query": "Can I combine blood test --replay TOKEN with a -k name filter?",
+    "topics": ["testing"],
+    "pattern": "--replay TOKEN.*token alone.*no targets\\/`-k`\\/tags"
+  },
+  {
+    "query": "What does dbg(expr) return, and where does it print the value?",
+    "topics": ["testing"],
+    "pattern": "dbg\\(expr\\).*returns `expr`, prints stderr"
+  },
+  {
+    "query": "Which @inline annotation forces a helper to stay out of line?",
+    "topics": ["perf"],
+    "pattern": "@inline\\(never\\).*out of line"
+  }
+]

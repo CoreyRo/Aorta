@@ -1,0 +1,49 @@
+namespace native
+
+test "a failed discovery cancels queued changes" {
+    for tool in ["prepare", "ask", "context", "impact", "verify", "check"] {
+        assert stop_batch(tool, r#"{"ok":false}"#)
+        assert stop_batch(tool, "malformed")
+        assert !stop_batch(tool, r#"{"ok":true}"#)
+    }
+    assert stop_batch("edit", "ERROR: File changed.")
+    assert stop_batch("finish", r#"{"ok":true}"#)
+    assert !stop_batch("read", "namespace demo")
+}
+
+test "batch validation precedes any source edit" {
+    let actions = actions_for(r#"{"actions":[{"tool":"edit","arg":"x.blood","before":"a","after":"b"},{"tool":"shell","arg":"never"}]}"#)
+    assert actions.len() == 1 && actions[0].tool == "invalid"
+    let pair = actions_for(r#"{"actions":[{"tool":"edit","arg":"x.blood","before":"a","after":"b"},{"tool":"finish","arg":"summary"}]}"#)
+    assert pair.len() == 2
+    assert pair[0].after == "b"
+    assert pair[1].tool == "finish"
+}
+
+test "reads can reach source beyond the initial window" {
+    provide { std.sys.MemFs } {
+        let source = ""
+        for _ in 0..1200 { source.push("a line of text\n") }
+        source.push("last declaration")
+        std.sys.write_text("lib.blood", source)?
+        let state = new_session()
+        assert read_page(mut state, "lib.blood").contains("Continue with read")
+        assert read_page(mut state, "lib.blood:1201") == "last declaration\n"
+        assert read_page(mut state, "lib.blood:0").starts_with("ERROR:")
+        let long_line = "a"
+        for _ in 0..2500 { long_line.push("😀") }
+        long_line.push("tail")
+        std.sys.write_text("long.blood", long_line)?
+        assert read_page(mut state, "long.blood").contains("long.blood:1:9497")
+        assert read_page(mut state, "long.blood:1:9497").contains("tail")
+        assert read_page(mut state, "long.blood:1:9498").starts_with("ERROR:")
+    }
+}
+
+test "batch removes only verification covered by the next gate" {
+    let steps = actions_for(r#"{"actions":[{"tool":"check","arg":""},{"tool":"verify","arg":""},{"tool":"finish","arg":"done"}]}"#)
+    let plan = compact_actions(steps)
+    assert plan.len() == 1 && plan[0].tool == "finish"
+    let scoped = actions_for(r#"{"actions":[{"tool":"verify","arg":"one test"},{"tool":"finish","arg":"done"}]}"#)
+    assert compact_actions(scoped).len() == 2
+}

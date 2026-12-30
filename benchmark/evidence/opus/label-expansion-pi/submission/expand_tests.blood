@@ -1,0 +1,51 @@
+namespace labels
+
+test "escaped names stay literal" {
+    assert expand("{{name}", "X") == "{name}"
+    assert expand("{{name}}", "X") == "{name}}"
+    assert expand("{{{name}", "X") == "{X"
+    assert expand("{{{{name}", "X") == "{{name}"
+    assert expand("{{{{{name}}}", "X") == "{{X}}"
+}
+
+test "supplied name is verbatim" {
+    assert expand("{name}", "{{") == "{{"
+    assert expand("<{name}{name}>", "{name}") == "<{name}{name}>"
+    assert expand("{name}{name}", "{") == "{{"
+    assert expand("{name}name}", "{") == "{name}"
+    assert expand("a{name}b", "") == "ab"
+    assert expand("{na{name}me}", "") == "{name}"
+}
+
+test "other text is copied literally" {
+    assert expand("", "X") == ""
+    assert expand("}} } {", "X") == "}} } {"
+    assert expand("{{{", "X") == "{{"
+    assert expand("{name", "X") == "{name"
+    assert expand("{Name} { name } {other} {}", "X") == "{Name} { name } {other} {}"
+    assert expand("{nam{name}", "X") == "{namX"
+    assert expand(" \t\r\n{name}\n ", "X") == " \t\r\nX\n "
+    assert expand("é{name}木{{🌳{ñ}", "Zoë🙂") == "éZoë🙂木{🌳{ñ}"
+}
+
+test "batch is ordered, independent and leaves inputs alone" {
+    let templates: Vec<str> = ["", "{name}", "{{name}", "", "{name}"]
+    let name = "{{é"
+    let result = labels(templates, name)
+    assert result.len() == 5
+    result[1].push("!")
+    assert result[0] == ""
+    assert result[1] == "{{é!"
+    assert result[2] == "{name}"
+    assert result[3] == ""
+    assert result[4] == "{{é"
+    assert name == "{{é"
+    assert templates.len() == 5
+    assert templates[0] == ""
+    assert templates[1] == "{name}"
+    assert templates[2] == "{{name}"
+    assert templates[3] == ""
+    assert templates[4] == "{name}"
+    let none: Vec<str> = []
+    assert labels(none, name).len() == 0
+}

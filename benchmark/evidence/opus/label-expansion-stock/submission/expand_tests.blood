@@ -1,0 +1,62 @@
+namespace labels
+
+test "escaped braces are consumed before names" {
+    assert expand("{{", "Oak") == "{"
+    assert expand("{{name}", "Oak") == "{name}"
+    assert expand("{{name}}", "Oak") == "{name}}"
+    assert expand("{{{name}", "Oak") == "{Oak"
+    assert expand("{{{{name}", "Oak") == "{{name}"
+    assert expand("{{{", "Oak") == "{{"
+    assert expand("{name}{{name}{name}", "Oak") == "Oak{name}Oak"
+}
+
+test "supplied names are verbatim" {
+    assert expand("{name}", "{{") == "{{"
+    assert expand("<{name}>", "{name}") == "<{name}>"
+    assert expand("{name}{name}", "{{name}}") == "{{name}}{{name}}"
+    assert expand("a{name}b", "") == "ab"
+}
+
+test "emitted text never joins with template text" {
+    assert expand("{name}{x", "{") == "{{x"
+    assert expand("{name}name}", "{") == "{name}"
+    assert expand("{{{{", "Oak") == "{{"
+}
+
+test "other text is literal" {
+    assert expand("", "Oak") == ""
+    assert expand("}} } {}", "Oak") == "}} } {}"
+    assert expand("{name", "Oak") == "{name"
+    assert expand("{", "Oak") == "{"
+    assert expand("{na{name}", "Oak") == "{naOak"
+    assert expand("{Name} { name } {names} {other}", "Oak") == "{Name} { name } {names} {other}"
+    assert expand("{name}}", "Oak") == "Oak}"
+    assert expand(" \t{name}\n ", "Oak") == " \tOak\n "
+}
+
+test "unicode is preserved" {
+    assert expand("é{name}木{{🌳{é}{nameé", "Zoë 🌲") == "éZoë 🌲木{🌳{é}{nameé"
+}
+
+test "batch strings are independent and inputs unchanged" {
+    let templates: Vec<str> = ["", "{name}", "{name}", "{{name}", "plain", ""]
+    let name = "{{X"
+    let result = labels(templates, name)
+    assert result.len() == 6
+    result[0].push("!")
+    result[1].push("!")
+    result[4].push("!")
+    assert result[0] == "!"
+    assert result[1] == "{{X!"
+    assert result[2] == "{{X"
+    assert result[3] == "{name}"
+    assert result[4] == "plain!"
+    assert result[5] == ""
+    assert name == "{{X"
+    assert templates == ["", "{name}", "{name}", "{{name}", "plain", ""]
+}
+
+test "empty batch" {
+    let templates: Vec<str> = []
+    assert labels(templates, "X").len() == 0
+}

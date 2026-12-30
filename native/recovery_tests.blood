@@ -1,0 +1,64 @@
+namespace native
+
+test "auto protects original tests but can revise its new test" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("lib_tests.blood", "assert false")?
+        let state = new_session()
+        assert snapshot(mut state, "lib_tests.blood") == "assert false"
+        assert recovery_edit(mut state, "lib_tests.blood", "false", "true").contains("protected")
+        assert read_source("lib_tests.blood") == "assert false"
+        assert recovery_edit(mut state, "new_tests.blood", "", "a").starts_with("OK:")
+        assert recovery_edit(mut state, "new_tests.blood", "a", "b").starts_with("OK:")
+    }
+}
+
+priv fn recovery_edit(mut state: Session, path: str, before: str, after: str, auto: bool = true) -> str needs { std.sys.Fs, std.sys.Stdio } {
+    safe_edit(mut state, Action { tool: "edit", arg: path.clone(), before: before.clone(), after: after.clone() }, auto)
+}
+
+test "recovery rejects reverted edits and distinguishes empty files from creations" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("empty.blood", "")?
+        let state = new_session()
+        assert snapshot(mut state, "empty.blood") == ""
+        assert recovery_edit(mut state, "empty.blood", "", "a").starts_with("OK:")
+        assert recovery_edit(mut state, "empty.blood", "a", "").starts_with("OK:")
+        let reverted = review_edits(state)
+        assert reverted.changed.is_empty() && reverted.stale.is_empty()
+        assert finish_issue(reverted).contains("No net source changes")
+        assert recovery_edit(mut state, "new.blood", "", "a").starts_with("OK:")
+        assert recovery_edit(mut state, "new.blood", "a", "").starts_with("OK:")
+        let added = review_edits(state)
+        assert added.changed == ["new.blood"] && finish_issue(added).is_empty()
+        std.sys.Fs.remove("new.blood")?
+        let removed = review_edits(state)
+        assert removed.changed.is_empty() && removed.stale == ["new.blood"]
+    }
+}
+
+test "recovery refuses stale writes even after another read and reports surviving edits on failure" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        let state = new_session()
+        for path in ["one.blood", "two.blood", "three.blood"] {
+            std.sys.write_text(path, "original")?
+            assert snapshot(mut state, path) == "original"
+            assert recovery_edit(mut state, path, "original", "edited").starts_with("OK:")
+        }
+        assert recovery_edit(mut state, "one.blood", "edited", "original").starts_with("OK:")
+        std.sys.write_text("two.blood", "external")?
+        assert snapshot(mut state, "two.blood") == "external"
+        let changed = review_edits(state)
+        assert changed.changed == ["two.blood", "three.blood"]
+        assert changed.stale == ["two.blood"] && finish_issue(changed).contains("two.blood")
+        std.sys.Stdio.Capture.feed_text("n\n")
+        let declined = recovery_edit(mut state, "two.blood", "external", "more", false)
+        assert declined.starts_with("ERROR: Edit declined")
+        assert failed_task(state, "Unverified", declined, 1) == 1
+        assert failed_task(state, "Provider", "ERROR: unavailable", 2) == 2
+        let out = std.sys.Stdio.Capture.stdout_text() ?? ""
+        assert out.split(r#"Inspect edits: ["two.blood","three.blood"]"#).len() == 3
+        assert read_source("two.blood") == "external" && read_source("three.blood") == "edited"
+        std.sys.Fs.remove("two.blood")?
+        assert review_edits(state).changed == ["two.blood", "three.blood"]
+    }
+}

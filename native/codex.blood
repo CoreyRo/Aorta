@@ -1,0 +1,84 @@
+namespace native
+
+priv fn codex_executable(override_path: Option<str>, profile: Option<str>) -> str {
+    let path = if override_path is .Some(p) { p.clone() } else {
+        let .Some(p) = profile else { return "" }
+        std.path.join_in(.Windows, p, r"AppData\Local\Programs\OpenAI\Codex\bin\codex.exe")
+    }
+    if !std.path.is_abs_in(.Windows, path) || !std.text.ascii_lower_str(path).ends_with(".exe") { return "" }
+    path
+}
+
+priv fn codex_command(exe: str) -> std.sys.Command {
+    let cmd = std.sys.command(exe)
+    cmd.args = [
+        "--no-daemon", "--ask-for-approval", "never", "exec", "--ephemeral", "--json",
+        "--ignore-user-config", "--skip-git-repo-check", "--sandbox", "read-only",
+        "--model", "gpt-6.2-sol", "-c", "model_reasoning_effort='low'",
+        "-c", "web_search='disabled'", "-c", "project_doc_max_bytes=0",
+        "--disable", "apps", "--disable", "plugins", "--disable", "hooks",
+        "--disable", "shell_tool", "--disable", "multi_agent", "--color", "never", "-"
+    ]
+    // Keep the calling project's files and instructions out of the CLI's working directory.
+    cmd.cwd = std.path.parent_in(.Windows, exe) ?? ""
+    cmd.timeout_ns = 180_000_000_000
+    cmd.stderr = .Null
+    cmd
+}
+
+priv fn codex_reply(result: std.sys.Output) -> str needs { std.sys.Stdio } {
+    if result.timed_out { return "ERROR: Codex timed out." }
+    match result.status {
+        .Code { code } if code == 0 => {}
+        .Code { code } => return "ERROR: Codex exited with code $code. Check the installed CLI and its login."
+        _ => return "ERROR: Codex terminated without a reply."
+    }
+    let reply = ""
+    let usage = ""
+    let completed = false
+    for line in result.stdout.lines() {
+        if line.trim().is_empty() { continue }
+        let event = std.json.Cursor.new(line)
+        let kind = event.str_or("type", "") ?? ""
+        if kind == "item.completed" {
+            let .Ok(item) = try event.field("item") else { continue }
+            let phase = item.str_or("phase", "") ?? ""
+            if (item.str_or("type", "") ?? "") == "agent_message" && (phase.is_empty() || phase == "final_answer") {
+                reply = item.str_or("text", "") ?? ""
+            }
+        }
+        if kind == "turn.failed" { return "ERROR: Codex reported a failed turn." }
+        if kind == "turn.completed" {
+            completed = true
+            if (try event.field("usage")) is .Ok(metrics) {
+                if (try metrics.raw()) is .Ok(raw) {
+                    usage = std.text.from_utf8_lossy(raw)
+                }
+            }
+        }
+    }
+    if !usage.is_empty() && usage.starts_with("{") { std.sys.Stdio.eprintln("BLOOD_USAGE $usage") }
+    if !completed || reply.trim().is_empty() { return "ERROR: Codex returned no completed assistant reply." }
+    reply
+}
+
+pub fn codex_complete(prompt: str) -> str needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio } {
+    let exe = codex_executable(std.sys.Env.var("BLOOD_CODEX_BIN"), std.sys.Env.var("USERPROFILE"))
+    let .Ok(info) = try std.sys.Fs.lstat(exe) else {
+        return "ERROR: Cannot find Codex. Set BLOOD_CODEX_BIN to an absolute path to codex.exe."
+    }
+    if exe.is_empty() || info.kind != .File { return "ERROR: Codex requires an absolute executable file path." }
+    let child = std.sys.spawn_stdin(codex_command(exe)) catch {
+        std.sys.IoError { kind, .. } => return "ERROR: Cannot launch Codex ($kind)."
+    }
+    if (try child.write_all(std.bytes.of_str(prompt))).is_err() {
+        std.sys.PipeChild.abort(move child)
+        return "ERROR: Cannot send the prompt to Codex."
+    }
+    let result = std.sys.PipeChild.close(move child) catch {
+        std.sys.IoError { kind, .. } => return "ERROR: Cannot finish Codex ($kind)."
+    }
+    codex_reply(result)
+}
+
+

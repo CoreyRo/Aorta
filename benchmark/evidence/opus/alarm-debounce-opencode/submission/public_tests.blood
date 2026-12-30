@@ -1,0 +1,16 @@
+namespace alarm
+
+test "instant edge detector" {
+    let m = Monitor { active: false, pending: 0 }
+    assert observe(mut m, true, 1)
+    assert m.active
+    assert !observe(mut m, true, 1)
+}
+
+test "batch caller uses local indices" {
+    let m = Monitor { active: false, pending: 0 }
+    let events = transitions(mut m, [true, true, false], 1)
+    assert events.len() == 2
+    assert events[0] == 0
+    assert events[1] == 2
+}

@@ -1,0 +1,142 @@
+[
+  {
+    "query": "My program prints a different timestamp each run. Which profiler switch disables the output comparison?",
+    "topics": [
+      "perf"
+    ],
+    "pattern": "checks stdout.*--no-checksum"
+  },
+  {
+    "query": "How can I keep the temporary directory after a test finishes and get its path back?",
+    "topics": [
+      "testing"
+    ],
+    "pattern": "keep\\(move t\\) -> str"
+  },
+  {
+    "query": "Where can I turn on the linter's vocabulary checks for public names outside tests?",
+    "topics": [
+      "naming"
+    ],
+    "pattern": "lexicon.*true.*blood-lint\\.json"
+  },
+  {
+    "query": "What command shows why a dependency is in my package graph?",
+    "topics": [
+      "packages"
+    ],
+    "pattern": "blood pkg why NAME"
+  },
+  {
+    "query": "How do I stop a task from running past a deadline, and what failure does the caller see?",
+    "topics": [
+      "concurrency"
+    ],
+    "pattern": "with_timeout\\(d\\).*cancels, joins, fails .*std\\.tasks\\.Timeout"
+  },
+  {
+    "query": "Which string search accepts a starting position, and what failure does it declare when the text is missing?",
+    "topics": [
+      "std"
+    ],
+    "pattern": "\\.find_from\\(str,u64\\)->u64 fails \\{ NotFound \\}"
+  },
+  {
+    "query": "How do I iterate over an owned collection so the loop can take ownership of its elements?",
+    "topics": [
+      "ownership"
+    ],
+    "pattern": "for x in move xs.*items pass with or without"
+  },
+  {
+    "query": "How do I turn a raw byte buffer into a vector by handing over its storage?",
+    "topics": [
+      "bytes"
+    ],
+    "pattern": "b\\.into_vec\\(\\).*transfer, zero copy"
+  },
+  {
+    "query": "Which annotation lets me mark a callback as safe for use as a signal handler?",
+    "topics": [
+      "ffi"
+    ],
+    "pattern": "Signal handlers:.*@c_fn.*signal_safe: true"
+  },
+  {
+    "query": "How can I get the second value out of a pair without unpacking the whole thing?",
+    "topics": [
+      "language"
+    ],
+    "pattern": "tuples.*\\.0.*\\.1"
+  },
+  {
+    "query": "What does std.sys.Stdio.read_in(mut buf) return at EOF?",
+    "topics": [
+      "std"
+    ],
+    "pattern": "read_in\\(mut std\\.bytes\\.Bytes\\)->u64 \\(0=EOF\\)"
+  },
+  {
+    "query": "Does std.json.format_pretty(str) return a string and which failure can it raise?",
+    "topics": [
+      "std"
+    ],
+    "pattern": "format_pretty\\(str\\).*->str fails \\{ std\\.json\\.Bad \\}"
+  },
+  {
+    "query": "What does ch.try_recv() yield for an empty open channel versus a closed one?",
+    "topics": [
+      "concurrency"
+    ],
+    "pattern": "ch\\.try_recv\\(\\).*Err\\(\\.Empty\\).*Err\\(\\.Closed\\)"
+  },
+  {
+    "query": "Which bounded loop can use a runtime limit in place of scope(max_concurrency = N)?",
+    "topics": [
+      "concurrency"
+    ],
+    "pattern": "Runtime limit: .*std\\.tasks\\.for_n_bounded"
+  },
+  {
+    "query": "Does std.bytes.Bytes.with_capacity(n) start with n zero bytes, or should I use Bytes.zeroed(n)?",
+    "topics": [
+      "bytes"
+    ],
+    "pattern": "Bytes\\.with_capacity\\(n\\).*len == 0.*Bytes\\.zeroed\\(n\\).*zeroes"
+  },
+  {
+    "query": "What does std.text.from_utf8_lossy(d) put in place of invalid input?",
+    "topics": [
+      "bytes"
+    ],
+    "pattern": "from_utf8_lossy\\(d\\).*invalid -> U\\+FFFD"
+  },
+  {
+    "query": "What does BLOOD_TOOLCHAIN=local do to the project pin?",
+    "topics": [
+      "packages"
+    ],
+    "pattern": "BLOOD_TOOLCHAIN=local.*ignores it"
+  },
+  {
+    "query": "Which traits implement == and >= in Blood?",
+    "topics": [
+      "language"
+    ],
+    "pattern": "==.*std\\.Eq.*>=.*std\\.Ord"
+  },
+  {
+    "query": "What does @ptr do to x: Option<[T]> in an extern service, and what represents .None in C?",
+    "topics": [
+      "ffi"
+    ],
+    "pattern": "Option<\\[T\\]>.*@ptr.*flat.*\\.None.*NULL"
+  },
+  {
+    "query": "If defer close(move fd)? fails while another error is already unwinding, which failure wins?",
+    "topics": [
+      "effects"
+    ],
+    "pattern": "defer close\\(move fd\\)\\?.*existing failure wins"
+  }
+]

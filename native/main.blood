@@ -1,0 +1,127 @@
+namespace native
+
+priv fn file_exists(path: str) -> bool needs { std.sys.Fs } {
+    let .Ok(info) = try std.sys.Fs.lstat(path) else { return false }
+    info.kind == .File
+}
+
+priv fn compiler_path() -> str needs { std.sys.Fs, std.sys.Env } {
+    let flavor = std.path.host_flavor()
+    if std.sys.Env.var("BLOOD_BIN") is .Some(bin) {
+        if std.path.is_abs_in(flavor, bin) && file_exists(bin) { return bin.clone() }
+        return ""
+    }
+    let .Some(paths) = std.sys.Env.var("PATH") else { return "" }
+    let name = if flavor == .Windows { "blood.exe" } else { "blood" }
+    for dir in std.path.split_paths(paths) {
+        if std.path.is_abs_in(flavor, dir) {
+            let full = std.path.join_in(flavor, dir, name)
+            if file_exists(full) { return full }
+        }
+    }
+    ""
+}
+
+priv fn emit(body: str, code: u8) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("$body\n")?
+    code
+}
+
+priv fn problem(message: str) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    emit("{\"ok\":false,\"error\":${std.json.encode(message)}}", 2)?
+}
+
+priv fn check_package(exe: str, finish: bool, filter: str, check_only: bool = false) -> str needs { std.sys.Process, std.sys.Env } {
+    let seconds: u64 = if std.sys.Env.var("BLOOD_WRITING_TIMEOUT") is .Some(raw) {
+        std.num.parse_u64(raw) ?? 0
+    } else { 180 }
+    if seconds == 0 || seconds > 86400 {
+        return r#"{"ok":false,"error":"BLOOD_WRITING_TIMEOUT must be 1 to 86400 seconds"}"#
+    }
+    let names: Vec<str> = if check_only { ["check"] } else if finish { ["check", "lint", "test"] } else { ["check", "test"] }
+    let stages = ""
+    for name in names {
+        let args: Vec<str> = [name.clone(), "--json"]
+        if name == "test" && !filter.is_empty() {
+            args.push("-k")
+            args.push(filter.clone())
+        }
+        let result = run(exe, args, seconds)
+        let report = verdict(name, result.status, result.stdout, result.stderr)
+        if !stages.is_empty() { stages.push(",") }
+        stages.push("{\"name\":${std.json.encode(name)},\"status\":${result.status},\"ok\":${report.ok},")
+        stages.push("\"counts\":${std.json.encode(report.counts)},\"diagnostics\":${std.json.encode(report.diagnostics)}}")
+        if !report.ok {
+            let advice = explain(name, report.diagnostics, filter)
+            return "{\"ok\":false,\"stages\":[$stages],\"repair\":$advice}"
+        }
+    }
+    "{\"ok\":true,\"stages\":[$stages]}"
+}
+
+@derive(std.Json, Copy)
+priv struct ResponseStatus { pub ok: bool }
+
+priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+    let usage = "artery chat | write TASK | auto TASK | prepare KEYWORD | doctor | ask QUESTION | rank-batch < questions.json | reuse KEYWORD | context [QUALIFIED.NAME] | verify [FILTER] | finish"
+    if args.is_empty() || args[0] == "--help" { return emit(usage, 0)? }
+    let cmd = args[0]
+    let arg = if args.len() > 1 { args[1].trim() } else { "" }
+    if args.len() > 2 || (args.len() == 2 && arg.is_empty()) { return problem(usage)? }
+    let exe = compiler_path()
+    if exe.is_empty() { return problem("Set BLOOD_BIN to an absolute Blood compiler path")? }
+    let probe = run(exe, ["-V"])
+    let version = probe.stdout.trim()
+    if probe.status != 0 || !(version == "blood 0.0.28" || version.starts_with("blood 0.0.28 ")) {
+        return problem("Expected Blood 0.0.28 at $exe. Got $version ${probe.stderr}")?
+    }
+    if cmd == "doctor" && arg.is_empty() {
+        let topics: Vec<str> = []
+        for g in load_guides(exe, version) { topics.push(g.topic.clone()) }
+        if topics.is_empty() { return problem("Could not read installed guides")? }
+        return emit("{\"ok\":true,\"executable\":${std.json.encode(exe)},\"version\":${std.json.encode(version)},\"topics\":${std.json.encode(topics)}}", 0)?
+    }
+    if cmd == "rank-batch" && arg.is_empty() {
+        let input = std.sys.Stdio.read_all_bytes(1048576)?
+        let raw = input.to_str() ?? ""
+        let queries: Vec<str> = std.json.decode(raw) ?? []
+        if queries.is_empty() || queries.len() > 128 { return problem("Expected 1 to 128 questions as a JSON array")? }
+        let docs = load_guides(exe, version)
+        if docs.is_empty() { return problem("Failed to load Blood guides")? }
+        let results: Vec<Vec<Hit>> = []
+        for query in queries {
+            if query.len() > 2048 { return problem("Question exceeds 2048 bytes")? }
+            results.push(search(query, docs))
+        }
+        return emit(std.json.encode(results), 0)?
+    }
+    let body = if cmd == "ask" && !arg.is_empty() {
+        ask(exe, arg, version)
+    } else {
+        if !file_exists("package.blood") && !file_exists("workspace.blood") {
+            return problem("Run from package.blood or workspace.blood directory. Refusing store-only results.")?
+        }
+        if cmd == "chat" && arg.is_empty() { return chat(exe, version) }
+        if (cmd == "write" || cmd == "auto") && !arg.is_empty() {
+            return agent_task(exe, version, arg, cmd == "auto", "")
+        }
+        if cmd == "prepare" && !arg.is_empty() { prepare(exe, arg) }
+        else if cmd == "context" { navigate(exe, arg) }
+        else if cmd == "reuse" && !arg.is_empty() { reuse(exe, arg) }
+        else if cmd == "verify" && !arg.starts_with("-") { check_package(exe, false, arg) }
+        else if cmd == "finish" && arg.is_empty() { check_package(exe, true, "") }
+        else { return problem(usage)? }
+    }
+    let status: ResponseStatus = std.json.decode(body) ?? ResponseStatus { ok: false }
+    let code: u8 = if status.ok { 0 } else { 1 }
+    emit(body, code)?
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } { dispatch(std.os.args())? }
+}
+
+
+
+
+

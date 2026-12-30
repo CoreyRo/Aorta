@@ -1,0 +1,63 @@
+namespace native
+
+priv fn claude_executable(override_path: Option<str>, profile: Option<str>) -> str {
+    let path = if override_path is .Some(p) { p.clone() } else {
+        let .Some(p) = profile else { return "" }
+        std.path.join_in(.Windows, p, r".local\bin\claude.exe")
+    }
+    if !std.path.is_abs_in(.Windows, path) || !std.text.ascii_lower_str(path).ends_with(".exe") { return "" }
+    path
+}
+
+priv fn claude_command(exe: str) -> std.sys.Command {
+    let cmd = std.sys.command(exe)
+    cmd.args = [
+        "-p", "--model", "claude-opus-5-6", "--effort", "low", "--output-format", "json",
+        "--no-session-persistence", "--tools", "", "--strict-mcp-config", "--setting-sources", ""
+    ]
+    // Keep the calling project's files and instructions out of the CLI's working directory.
+    cmd.cwd = std.path.parent_in(.Windows, exe) ?? ""
+    cmd.timeout_ns = 180_000_000_000
+    cmd.stderr = .Null
+    cmd
+}
+
+priv fn claude_reply(result: std.sys.Output) -> str needs { std.sys.Stdio } {
+    if result.timed_out { return "ERROR: Claude timed out." }
+    match result.status {
+        .Code { code } if code == 0 => {}
+        .Code { code } => return "ERROR: Claude exited with code $code. Check the installed CLI and its login."
+        _ => return "ERROR: Claude terminated without a reply."
+    }
+    let response = std.json.Cursor.new(result.stdout)
+    if response.bool_or("is_error", true) ?? true { return "ERROR: Claude reported an invalid or failed response." }
+    let .Ok(usage) = try response.field("modelUsage") else { return "ERROR: Claude returned no model usage." }
+    let .Ok(model) = try usage.field("claude-opus-5-6") else { return "ERROR: Claude returned usage for an unexpected model." }
+    if (model.str_or("canonicalModel", "") ?? "") != "claude-opus-5-6" {
+        return "ERROR: Claude returned an unexpected canonical model."
+    }
+    let reply = response.str_or("result", "") ?? ""
+    if reply.trim().is_empty() { return "ERROR: Claude returned no assistant reply." }
+    let .Ok(raw) = try usage.raw() else { return "ERROR: Claude returned invalid model usage." }
+    std.sys.Stdio.eprintln("BLOOD_CLAUDE ${std.text.from_utf8_lossy(raw)}")
+    reply
+}
+
+pub fn claude_complete(prompt: str) -> str needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio } {
+    let exe = claude_executable(std.sys.Env.var("BLOOD_CLAUDE_BIN"), std.sys.Env.var("USERPROFILE"))
+    let .Ok(info) = try std.sys.Fs.lstat(exe) else {
+        return "ERROR: Cannot find Claude. Set BLOOD_CLAUDE_BIN to an absolute path to claude.exe."
+    }
+    if exe.is_empty() || info.kind != .File { return "ERROR: Claude requires an absolute executable file path." }
+    let child = std.sys.spawn_stdin(claude_command(exe)) catch {
+        std.sys.IoError { kind, .. } => return "ERROR: Cannot launch Claude ($kind)."
+    }
+    if (try child.write_all(std.bytes.of_str(prompt))).is_err() {
+        std.sys.PipeChild.abort(move child)
+        return "ERROR: Cannot send the prompt to Claude."
+    }
+    let result = std.sys.PipeChild.close(move child) catch {
+        std.sys.IoError { kind, .. } => return "ERROR: Cannot finish Claude ($kind)."
+    }
+    claude_reply(result)
+}

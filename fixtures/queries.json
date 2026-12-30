@@ -1,0 +1,128 @@
+[
+  {
+    "query": "How do I find all the callers of a function from the command line?",
+    "topics": [
+      "overview"
+    ],
+    "pattern": "blood show .*--callers"
+  },
+  {
+    "query": "How do I loop over a vector and edit each element in place?",
+    "topics": [
+      "language"
+    ],
+    "pattern": "for x in mut xs"
+  },
+  {
+    "query": "How should I declare a parameter if my function needs to modify the caller’s value?",
+    "topics": [
+      "ownership"
+    ],
+    "pattern": "mut x: T.{0,12}exclusive borrow"
+  },
+  {
+    "query": "Does Map.get copy the value? Which lookup lets me borrow it?",
+    "topics": [
+      "ownership"
+    ],
+    "pattern": "Map\\.get.{0,35}clone.{0,12}get_view.{0,5}borrows"
+  },
+  {
+    "query": "How can I schedule cleanup only if a function exits with an error?",
+    "topics": [
+      "effects"
+    ],
+    "pattern": "errdefer.{0,60}only on failure"
+  },
+  {
+    "query": "How do I resolve a service_wiring diagnostic when a helper uses a host service?",
+    "topics": [
+      "effects"
+    ],
+    "pattern": "add .?needs.? or provide at root"
+  },
+  {
+    "query": "What does ?? do when the left side returns .None?",
+    "topics": [
+      "effects"
+    ],
+    "pattern": "\\?\\?.{0,8}defaults a failure/.?\\.None"
+  },
+  {
+    "query": "Can I check a byte slice for valid UTF-8 without allocating a string?",
+    "topics": [
+      "bytes"
+    ],
+    "pattern": "validate_utf8\\(d\\).{0,45}no alloc"
+  },
+  {
+    "query": "Where is the cursor after std.bytes.Reader.take requests more bytes than remain?",
+    "topics": [
+      "bytes"
+    ],
+    "pattern": "leave cursor on .?\\.None"
+  },
+  {
+    "query": "How do I turn an owned Bytes buffer into a str without copying its contents?",
+    "topics": [
+      "bytes"
+    ],
+    "pattern": "Bytes\\.into_str\\(move b\\).{0,55}no copy"
+  },
+  {
+    "query": "How do I rerun just the tests that failed last time?",
+    "topics": [
+      "testing"
+    ],
+    "pattern": "--failed.{0,65}rerun fail"
+  },
+  {
+    "query": "How can I run a seeded test over a range starting at a specific seed?",
+    "topics": [
+      "testing"
+    ],
+    "pattern": "--seeds START:COUNT"
+  },
+  {
+    "query": "Which Map method removes a key while preserving insertion order?",
+    "topics": [
+      "std"
+    ],
+    "pattern": "shift_remove\\(K\\).{0,25}keeps it"
+  },
+  {
+    "query": "What error type does std.json.decode report for invalid input?",
+    "topics": [
+      "std"
+    ],
+    "pattern": "decode<T:std\\.Json>\\(str\\)->T fails \\{ std\\.json\\.Bad \\}"
+  },
+  {
+    "query": "How can I run tasks concurrently and return the first successful result even if another task fails first?",
+    "topics": [
+      "concurrency"
+    ],
+    "pattern": "race_ok.{0,10}first success"
+  },
+  {
+    "query": "Which build flag generates a C header for my exported functions?",
+    "topics": [
+      "ffi"
+    ],
+    "pattern": "--emit-header.{0,15}(out\\.h|@export)"
+  },
+  {
+    "query": "How can I enforce a cap on heap allocations in a function?",
+    "topics": [
+      "perf"
+    ],
+    "pattern": "@budget\\(.{0,40}max_heap_allocs"
+  },
+  {
+    "query": "How do I add a GitHub dependency pinned to a release tag?",
+    "topics": [
+      "packages"
+    ],
+    "pattern": "blood pkg add github:owner/repo@v1\\.0\\.0"
+  }
+]

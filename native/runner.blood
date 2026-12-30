@@ -1,0 +1,30 @@
+namespace native
+
+pub struct Output {
+    pub status: i32
+    pub stdout: str
+    pub stderr: str
+}
+
+pub fn run(exe: str, args: Vec<str>, timeout_seconds: u64 = 180) -> Output needs { std.sys.Process } {
+    let cmd = std.sys.command(exe)
+    cmd.args = args.clone()
+    cmd.timeout_ns = timeout_seconds * 1_000_000_000
+    let result = std.sys.run_bytes(cmd, 16 * 1024 * 1024) catch {
+        std.sys.IoError { kind, path } => return Output { status: 1, stdout: "", stderr: "cannot run $exe ($kind): $path" }
+    }
+    let stdout = std.text.from_utf8_lossy(result.stdout)
+    let stderr = std.text.from_utf8_lossy(result.stderr)
+    if result.timed_out {
+        return Output { status: 124, stdout: stdout, stderr: "$stderr\n$exe timed out" }
+    }
+    if result.truncated {
+        return Output { status: 1, stdout: stdout, stderr: "$stderr\n$exe exceeded the output limit" }
+    }
+    let status: i32 = match result.status {
+        .Code { code } => code.to_i32()
+        .Signal { number } => 128 + number.to_i32()
+        .Unknown => 1
+    }
+    Output { status: status, stdout: stdout, stderr: stderr }
+}

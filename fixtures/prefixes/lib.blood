@@ -1,0 +1,32 @@
+namespace prefixes
+
+/// Return the longest whole-code-point prefix that fits in budget bytes.
+pub fn prefix(text: str, budget: u64) -> str {
+    text[0..text.floor_char_boundary(budget)].clone()
+}
+
+test "prefix limits" {
+    assert prefix("", 5) == ""
+    assert prefix("abc", 0) == ""
+    assert prefix("abc", 2) == "ab"
+    assert prefix("abc", std.u64.MAX) == "abc"
+}
+
+test "prefix multibyte" {
+    let text = "é€😀!"
+    assert prefix(text, 1) == ""
+    assert prefix(text, 2) == "é"
+    assert prefix(text, 4) == "é"
+    assert prefix(text, 5) == "é€"
+    assert prefix(text, 8) == "é€"
+    assert prefix(text, 9) == "é€😀"
+    assert prefix(text, 10) == text
+}
+
+test "prefix owns its result" {
+    let input = "é😀"
+    let result = prefix(input, 2)
+    input.push("!")
+    assert result == "é"
+    assert input == "é😀!"
+}

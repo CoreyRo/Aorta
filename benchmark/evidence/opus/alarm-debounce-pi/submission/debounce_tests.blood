@@ -1,0 +1,86 @@
+namespace alarm
+
+test "debounce is symmetric" {
+    let m = Monitor { active: false, pending: 0 }
+    assert !observe(mut m, true, 3)
+    assert !observe(mut m, true, 3)
+    assert m.pending == 2
+    assert !m.active
+    assert observe(mut m, true, 3)
+    assert m.active
+    assert m.pending == 0
+    assert !observe(mut m, false, 3)
+    assert !observe(mut m, false, 3)
+    assert m.active
+    assert observe(mut m, false, 3)
+    assert !m.active
+    assert m.pending == 0
+}
+
+test "matching sample clears pending" {
+    let m = Monitor { active: false, pending: 0 }
+    assert !observe(mut m, true, 2)
+    assert !observe(mut m, false, 2)
+    assert m.pending == 0
+    assert !observe(mut m, true, 2)
+    assert observe(mut m, true, 2)
+}
+
+test "zero threshold acts as one" {
+    let m = Monitor { active: false, pending: 0 }
+    assert !observe(mut m, false, 0)
+    assert observe(mut m, true, 0)
+    assert observe(mut m, false, 0)
+    assert m.pending == 0
+}
+
+test "lowered threshold confirms on next opposite sample" {
+    let m = Monitor { active: false, pending: 5 }
+    assert observe(mut m, true, 2)
+    assert m.active
+    assert m.pending == 0
+    m.pending = 5
+    assert !observe(mut m, true, 2)
+    assert m.pending == 0
+}
+
+test "extreme pending values do not overflow" {
+    let max = std.u64.MAX
+    let m = Monitor { active: false, pending: max }
+    assert observe(mut m, true, max)
+    assert m.pending == 0
+    m.pending = max - 2
+    assert !observe(mut m, false, max)
+    assert m.pending == max - 1
+    assert observe(mut m, false, max)
+    assert !m.active
+    m.pending = max
+    assert observe(mut m, true, 0)
+}
+
+test "batches keep state and use caller offsets" {
+    let m = Monitor { active: false, pending: 0 }
+    let first = transitions_from(mut m, [true, false, true], 2, 100)
+    assert first.len() == 0
+    assert m.pending == 1
+    let second = transitions_from(mut m, [true, false, false], 2, 103)
+    assert second.len() == 2
+    assert second[0] == 103
+    assert second[1] == 105
+    assert transitions_from(mut m, [], 2, 106).len() == 0
+}
+
+test "offset may reach the largest index" {
+    let m = Monitor { active: false, pending: 0 }
+    let events = transitions_from(mut m, [false, true], 1, std.u64.MAX - 1)
+    assert events.len() == 1
+    assert events[0] == std.u64.MAX
+}
+
+test "transitions is debounced from zero" {
+    let m = Monitor { active: false, pending: 1 }
+    let events = transitions(mut m, [true, false, false], 2)
+    assert events.len() == 2
+    assert events[0] == 0
+    assert events[1] == 2
+}

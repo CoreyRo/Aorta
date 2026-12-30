@@ -1,0 +1,5 @@
+namespace scanner
+
+pub fn run_lengths(labels: Vec<str>) -> Vec<u64> {
+    return []
+}

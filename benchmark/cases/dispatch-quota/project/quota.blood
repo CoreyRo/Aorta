@@ -1,0 +1,9 @@
+namespace dispatch
+
+pub struct Quota {
+    pub remaining: u64
+}
+
+pub fn charge(mut q: Quota, units: u64) {
+    q.remaining -= std.num.min(units, q.remaining)
+}

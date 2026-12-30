@@ -1,0 +1,31 @@
+namespace sample
+
+test "labels_since includes the cutoff and preserves order and duplicates" {
+    let entries: Vec<Entry> = [
+        Entry { label: "later", timestamp: 9 },
+        Entry { label: "early", timestamp: 3 },
+        Entry { label: "equal", timestamp: 5 },
+        Entry { label: "later", timestamp: 6 },
+    ]
+    let labels = labels_since(entries, 5)
+    assert labels.len() == 3
+    assert labels[0] == "later"
+    assert labels[1] == "equal"
+    assert labels[2] == "later"
+    assert entries.len() == 4
+    assert entries[1].label == "early"
+}
+
+test "labels_since returns independent strings" {
+    let entries: Vec<Entry> = [Entry { label: "a label longer than the inline buffer", timestamp: 0 }]
+    let labels = labels_since(entries, 0)
+    labels[0].push(" changed")
+    assert entries[0].label == "a label longer than the inline buffer"
+}
+
+test "labels_since handles empty input and no matches" {
+    let entries: Vec<Entry> = []
+    assert labels_since(entries, 0).is_empty()
+    entries.push(Entry { label: "early", timestamp: 1 })
+    assert labels_since(entries, 2).is_empty()
+}

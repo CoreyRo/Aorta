@@ -1,0 +1,12 @@
+namespace alarm
+
+pub struct Monitor {
+    pub active: bool
+    pub pending: u64
+}
+
+pub fn observe(mut monitor: Monitor, high: bool, threshold: u64) -> bool {
+    let changed = high != monitor.active
+    monitor.active = high
+    return changed
+}

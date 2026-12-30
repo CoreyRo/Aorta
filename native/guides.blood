@@ -1,0 +1,104 @@
+namespace native
+
+@derive(std.Json)
+priv struct GuideTopic {
+    pub id: str
+}
+
+@derive(std.Json)
+priv struct GuideList {
+    pub topics: Vec<GuideTopic>
+}
+
+@derive(std.Json)
+priv struct Answer {
+    pub ok: bool
+    pub hits: Vec<Hit>
+}
+
+priv fn valid_topic(id: str) -> bool {
+    if id.is_empty() || !std.text.is_ascii_lower(id.byte(0)) {
+        return false
+    }
+    for i in 1..id.len() {
+        let b = id.byte(i)
+        if !std.text.is_ascii_alpha(b) && !std.text.is_ascii_digit(b) && b != '_' && b != '-' {
+            return false
+        }
+    }
+    true
+}
+
+priv fn guide_topics(output: Output) -> Vec<GuideTopic> {
+    if output.status != 0 {
+        return []
+    }
+    let list: GuideList = std.json.decode(output.stdout) ?? GuideList { topics: [] }
+    for topic in list.topics {
+        if !valid_topic(topic.id) {
+            return []
+        }
+    }
+    list.topics
+}
+
+// The Windows 0.0.28 release serves its registered Markdown cards from this directory.
+// Other builds, toolchains, and the generated overview/std cards use the compiler.
+priv fn bundled_guide_dir(exe: str, version: str) -> str needs { std.sys.Env } {
+    if version != "blood 0.0.28 (#905363dd, store vintage #b6a0044a)" || std.path.host_flavor() != .Windows {
+        return ""
+    }
+    for key in ["BLOOD_TOOLCHAIN", "BLOOD_TOOLCHAIN_ACTIVE", "BLOOD_TOOLCHAIN_AUTO"] {
+        if std.sys.Env.var(key).is_some() { return "" }
+    }
+    let .Some(profile) = std.sys.Env.var("USERPROFILE") else { return "" }
+    let root = std.path.join_in(.Windows, profile, "AppData\\Local\\Programs\\Blood")
+    if exe != std.path.join_in(.Windows, root, "bin\\blood.exe") { return "" }
+    std.path.join_in(.Windows, root, "share\\blood\\guide")
+}
+
+priv fn bundled_guide(dir: str, id: str) -> str needs { std.sys.Fs } {
+    if dir.is_empty() { return "" }
+    match id {
+        "language" | "ownership" | "effects" | "bytes" | "packages" | "concurrency" | "testing" |
+        "ui" | "perf" | "ffi" | "style" | "naming" | "traps" | "upgrading" => ()
+        _ => return ""
+    }
+    let path = std.path.join_in(std.path.host_flavor(), dir, "$id.md")
+    let .Ok(bytes) = try std.sys.Fs.read_regular_bounded_nofollow(path, 65536) else { return "" }
+    let text = bytes.to_str() ?? ""
+    // The CLI escapes control and formatting characters. Read only the printable
+    // repertoire observed in the release cards and let it render anything else.
+    for c in text.chars() {
+        if c != '\n' && c != '–' && (c < 32 || c > 126) { return "" }
+    }
+    text.trim_end()
+}
+
+pub fn load_guides(exe: str, version: str) -> Vec<Guide> needs { std.sys.Process, std.sys.Fs, std.sys.Env } {
+    let topics = guide_topics(run(exe, ["guide", "list", "--json"]))
+    let dir = bundled_guide_dir(exe, version)
+    let guides: Vec<Guide> = []
+    for topic in topics {
+        let text = bundled_guide(dir, topic.id)
+        if text.is_empty() {
+            let output = run(exe, ["guide", topic.id.clone()])
+            text = output.stdout.trim_end()
+            if output.status != 0 || text.is_empty() { return [] }
+        }
+        guides.push(Guide { topic: topic.id.clone(), text: text })
+    }
+    guides
+}
+
+priv fn answer_json(move hits: Vec<Hit>) -> str {
+    std.json.encode(Answer { ok: !hits.is_empty(), hits: hits })
+}
+
+pub fn ask(exe: str, query: str, version: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env } {
+    let guides = load_guides(exe, version)
+    if guides.is_empty() {
+        return r#"{"ok":false,"error":"Guide load failed. Check blood guide list --json and individual topics.","hits":[]}"#
+    }
+    answer_json(search(query, guides))
+}

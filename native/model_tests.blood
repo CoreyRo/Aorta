@@ -1,0 +1,18 @@
+namespace native
+
+test "provider accepts HTTPS and loopback HTTP only" {
+    assert provider_endpoint("http://127.0.0.2:8080/v1").contains("127.0.0.2")
+    assert provider_endpoint("http://[::1]/v1").contains("[::1]")
+    assert provider_endpoint("https://example.org/v1").contains("example.org")
+    assert provider_endpoint("http://127.0.0.example/v1").is_empty()
+    assert provider_endpoint("https://me@example.org/v1").is_empty()
+    assert provider_endpoint("file:///a").is_empty()
+}
+
+test "provider builds a JSON mode request and reads assistant text" {
+    let body = provider_body("model", "line\n\"two\"")
+    let root = std.json.Cursor.new(body)
+    assert (root.field("response_format")?.field("type")?.as_str()?) == "json_object"
+    assert (root.field("messages")?.index(0)?.field("content")?.as_str()?) == "line\n\"two\""
+    assert (provider_text("{\"choices\":[{\"message\":{\"content\":\"answer\"}}]}")?) == "answer"
+}

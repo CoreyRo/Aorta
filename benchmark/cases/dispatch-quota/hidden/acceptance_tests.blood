@@ -1,0 +1,45 @@
+namespace dispatch
+
+test "direct error carries details" {
+    let q = Quota { remaining: 7 }
+    let r = try charge(mut q, 9)
+    assert r.is_err()
+    if r is .Err(e) {
+        assert e.index == 0 && e.available == 7 && e.requested == 9
+    }
+    assert q.remaining == 7
+}
+
+test "failure rolls back prefix" {
+    let q = Quota { remaining: 13 }
+    let r = try dispatch_batch(mut q, [2, 0, 5, 9, 20])
+    assert r.is_err()
+    if r is .Err(e) {
+        assert e.index == 3 && e.available == 6 && e.requested == 9
+    }
+    assert q.remaining == 13
+}
+
+test "empty and zero cost allowed" {
+    let q = Quota { remaining: 0 }
+    dispatch_batch(mut q, [])?
+    dispatch_batch(mut q, [0, 0])?
+    charge(mut q, 0)?
+    assert q.remaining == 0
+}
+
+test "maximum costs report first overrun" {
+    let q = Quota { remaining: std.u64.MAX }
+    let r = try dispatch_batch(mut q, [std.u64.MAX, 1])
+    assert r.is_err()
+    if r is .Err(e) {
+        assert e.index == 1 && e.available == 0 && e.requested == 1
+    }
+    assert q.remaining == std.u64.MAX
+}
+
+test "exact exhaustion commits" {
+    let q = Quota { remaining: std.u64.MAX }
+    dispatch_batch(mut q, [1, std.u64.MAX - 1, 0])?
+    assert q.remaining == 0
+}

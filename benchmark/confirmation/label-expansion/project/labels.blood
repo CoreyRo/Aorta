@@ -1,0 +1,14 @@
+namespace labels
+
+pub fn expand(template: str, name: str) -> str {
+    let substituted = template.replace("{name}", name)
+    return substituted.replace("{{", "{")
+}
+
+pub fn labels(templates: Vec<str>, name: str) -> Vec<str> {
+    let result: Vec<str> = []
+    for template in templates {
+        result.push(expand(template, name))
+    }
+    return result
+}

@@ -1,0 +1,23 @@
+namespace sample
+
+test "record preserves insertion order" {
+    provide { std.sys.Clock.Fixed } {
+        let entries: Vec<Entry> = []
+        record(mut entries, "start")
+        record(mut entries, "stop")
+        assert entries.len() == 2
+        assert entries[0].label == "start"
+        assert entries[1].label == "stop"
+    }
+}
+
+test "record captures elapsed time" {
+    provide { std.sys.Clock.Test } {
+        let entries: Vec<Entry> = []
+        record(mut entries, "start")
+        std.sys.Clock.Test.advance(std.time.nanos(7))
+        record(mut entries, "stop")
+        assert entries[0].timestamp == 0
+        assert entries[1].timestamp == 7
+    }
+}

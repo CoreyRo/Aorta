@@ -1,0 +1,52 @@
+[
+  {
+    "query": "How do I sweep 50 test seeds starting at 100 from the command line?",
+    "topics": ["testing"],
+    "pattern": "--seeds START:COUNT"
+  },
+  {
+    "query": "Can I check an incoming byte slice for valid UTF-8 without allocating, and which error do I handle?",
+    "topics": ["bytes"],
+    "pattern": "validate_utf8.*Malformed.*no alloc"
+  },
+  {
+    "query": "I want to pull the old value out of a variable and move a replacement into its place. What does that call look like?",
+    "topics": ["ownership", "overview"],
+    "pattern": "replace\\(mut x,\\s*move v\\)"
+  },
+  {
+    "query": "How can I register cleanup that runs only when my function fails? Can the cleanup itself fail?",
+    "topics": ["effects"],
+    "pattern": "errdefer.*only on failure.*cannot fail"
+  },
+  {
+    "query": "How do I get mutable access to the value inside a mutex for the duration of a closure?",
+    "topics": ["concurrency"],
+    "pattern": "m\\.with\\s*\\{\\s*mut v\\s*=>"
+  },
+  {
+    "query": "Which function annotation can cap the number of heap allocations during a performance test?",
+    "topics": ["perf"],
+    "pattern": "@budget\\(.*max_heap_allocs"
+  },
+  {
+    "query": "What command pins a particular compiler version in my package manifest?",
+    "topics": ["packages", "upgrading"],
+    "pattern": "blood toolchain use X\\.Y\\.Z.*pin"
+  },
+  {
+    "query": "My loop carries an index and a running sum. How do I advance both for the next iteration?",
+    "topics": ["language"],
+    "pattern": "continue\\(i \\+ 1, acc \\+ i\\)"
+  },
+  {
+    "query": "Which string method tells me whether a path begins with a given prefix, and what does it return?",
+    "topics": ["std"],
+    "pattern": "\\.starts_with\\(str\\)\\s*->\\s*bool"
+  },
+  {
+    "query": "The parser reports syntax_error when I use region as a variable name. How do I escape that identifier?",
+    "topics": ["traps"],
+    "pattern": "region.*keywords.*r#region"
+  }
+]

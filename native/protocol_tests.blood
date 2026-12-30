@@ -1,0 +1,22 @@
+namespace native
+
+test "protocol accepts supported action variants" {
+    for name in ["ask", "impact", "prepare", "read", "finish", "blocked"] {
+        assert parse_action("{\"tool\":\"$name\",\"arg\":\"a\"}").tool == name
+    }
+    for name in ["check", "context", "verify"] {
+        assert parse_action("{\"arg\":\"\",\"tool\":\"$name\"}").tool == name
+    }
+    let action = parse_action("{\"after\":\"one\\n\\\"two\\\"\",\"before\":\"\",\"arg\":\"a.blood\",\"tool\":\"edit\"}")
+    assert action.tool == "edit"
+    assert action.after == "one\n\"two\""
+    assert action.before.is_empty()
+}
+
+test "protocol rejects malformed ambiguous or unsupported requests" {
+    for input in ["{}", "[]", "null", "broken", "{\"tool\":\"read\"}", "{\"tool\":\"read\",\"arg\":1}", "{\"tool\":\"shell\",\"arg\":\"dir\"}", "{\"tool\":\"check\",\"arg\":\"a\"}", "{\"tool\":\"read\",\"arg\":\" \"}", "{\"tool\":\"context\",\"arg\":\"\"}{}", "{\"tool\":\"read\",\"tool\":\"ask\",\"arg\":\"a\"}", "{\"tool\":\"ask\",\"arg\":\"a\",\"other\":\"\"}", "{\"tool\":\"edit\",\"arg\":\"a.blood\",\"before\":\"\"}", "{\"tool\":\"edit\",\"arg\":\"a.txt\",\"before\":\"\",\"after\":\"b\"}"] {
+        let action = parse_action(input)
+        assert action.tool == "invalid"
+        assert !action.arg.is_empty()
+    }
+}
