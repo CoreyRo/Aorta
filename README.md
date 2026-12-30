@@ -12,6 +12,7 @@
   <a href="https://blood-lang.org/"><img alt="Blood 0.0.28" src="https://img.shields.io/badge/Blood-0.0.28-ff6156?style=flat-square"></a>
   <a href="https://github.com/CoreyRo/Aorta/releases/latest"><img alt="Download for Windows x64" src="https://img.shields.io/badge/Windows-x64-22252c?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-22252c?style=flat-square"></a>
+  <a href="https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml"><img alt="Blood scan" src="https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml/badge.svg?branch=main"></a>
   <a href="benchmark/README.md"><img alt="Opus benchmark 11 of 11 tests" src="https://img.shields.io/badge/Opus_benchmark-11%2F11-238264?style=flat-square"></a>
 </p>
 
@@ -171,6 +172,14 @@ The two rounds used different builds of Artery before its rename to Aorta. The e
 **[Methodology, limitations and hard data →](benchmark/README.md)** · [CSV](benchmark/trials.csv) · [Per-trial JSON](benchmark/evidence) · [Submitted Blood code](benchmark/evidence/opus)
 
 ## Built in Blood
+
+### What runs on your machine
+
+Aorta runs the Blood compiler and your project's tests with your permissions. Depending on your provider, it starts Claude Code, Codex or Windows curl. Updates use curl, certutil and an Aorta health check. Blood's native interface lets Aorta find the running executable so it can update the right copy. Use trusted projects and review edits before running tests.
+
+The [Blood scan](https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml) runs on pull requests and pushes to `main`. See [what the scanner flags and how to report a vulnerability privately](SECURITY.md).
+
+### Contribute
 
 Explore [the source](native), [run the tests](docs/INSTALL.md#build-from-source), or [report a reproducible issue](https://github.com/CoreyRo/Aorta/issues). Include your Blood version, the smallest failing example and a redacted diagnostic. Leave secrets and private source out of public issues.
 
