@@ -54,6 +54,8 @@ An initial preflight was invalid. Codex could not launch shell tools and Aorta a
 
 From the repo root in PowerShell 7, regenerate the tables and rerun trusted Opus submissions without calling a model.
 
+Replay and each new trial check for Blood 0.0.28 before running any tests or starting a model. Set `BLOOD_BIN` to the absolute path of the pinned `blood.exe` or put it on `PATH`. The judge checks the compiler again before grading.
+
 ```powershell
 ./benchmark/Export.ps1
 ./benchmark/OpusTable.ps1

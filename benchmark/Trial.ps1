@@ -84,10 +84,8 @@ $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('blood-trial-' + [guid]::NewGu
 foreach ($path in $outDir,$tempRoot) {
     if ($path -eq $caseDir -or $path.StartsWith($casePrefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Trials and output must be outside the case directory.' }
 }
+$compiler = & "$PSScriptRoot/Compiler.ps1"
 $codex = if ($Claude) { (Get-Command claude.exe -CommandType Application | Select-Object -First 1).Source } else { Find-Codex }
-$compiler = if ($env:BLOOD_BIN) { (Get-Item -LiteralPath $env:BLOOD_BIN).FullName } else {
-    (Get-Command blood -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-}
 $exe = if ($Arm -eq 'stock') { $codex } else { (Resolve-Path "$PSScriptRoot/../bin/aorta.exe").ProviderPath }
 if ($nativeHost) { $exe = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source }
 $judgeScript = (Resolve-Path "$PSScriptRoot/Judge.ps1").ProviderPath
@@ -120,6 +118,7 @@ try {
     $start.RedirectStandardError = $true
     $start.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
     $start.Environment['BLOOD_DB'] = [IO.Directory]::CreateDirectory((Join-Path $tempRoot 'db')).FullName
+    $start.Environment['PATH'] = (Split-Path -Parent $compiler) + [IO.Path]::PathSeparator + $env:PATH
     if ($Claude) { $start.Environment['BLOOD_CLAUDE_BIN'] = $codex }
     else { $start.Environment['BLOOD_CODEX_BIN'] = $codex }
     $start.Environment['BLOOD_BIN'] = $compiler

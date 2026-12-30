@@ -5,19 +5,24 @@ priv fn file_exists(path: str) -> bool needs { std.sys.Fs } {
     info.kind == .File
 }
 
+priv fn compiler_candidate(flavor: std.path.PathFlavor, path: str) -> bool {
+    if flavor == .Windows {
+        return std.path.is_fully_qualified_win(path) && std.text.ascii_lower_str(path).ends_with(".exe")
+    }
+    std.path.is_abs_in(flavor, path)
+}
+
 priv fn compiler_path() -> str needs { std.sys.Fs, std.sys.Env } {
     let flavor = std.path.host_flavor()
     if std.sys.Env.var("BLOOD_BIN") is .Some(bin) {
-        if std.path.is_abs_in(flavor, bin) && file_exists(bin) { return bin.clone() }
+        if compiler_candidate(flavor, bin) && file_exists(bin) { return bin.clone() }
         return ""
     }
     let .Some(paths) = std.sys.Env.var("PATH") else { return "" }
     let name = if flavor == .Windows { "blood.exe" } else { "blood" }
     for dir in std.path.split_paths(paths) {
-        if std.path.is_abs_in(flavor, dir) {
-            let full = std.path.join_in(flavor, dir, name)
-            if file_exists(full) { return full }
-        }
+        let full = std.path.join_in(flavor, dir, name)
+        if compiler_candidate(flavor, full) && file_exists(full) { return full }
     }
     ""
 }
@@ -29,6 +34,10 @@ priv fn emit(body: str, code: u8) -> u8 needs { std.sys.Stdio } fails { std.sys.
 
 priv fn problem(message: str) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
     emit("{\"ok\":false,\"error\":${std.json.encode(message)}}", 2)?
+}
+
+priv fn valid_test_filter(filter: str) -> bool {
+    !filter.trim().starts_with("-") && !filter.contains("\u{0}")
 }
 
 priv fn check_package(exe: str, finish: bool, filter: str, check_only: bool = false) -> str needs { std.sys.Process, std.sys.Env } {
@@ -62,7 +71,7 @@ priv fn check_package(exe: str, finish: bool, filter: str, check_only: bool = fa
 @derive(std.Json, Copy)
 priv struct ResponseStatus { pub ok: bool }
 
-priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.os.Libc } fails { std.sys.IoError } {
+priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
     let usage = "aorta version | update [--check | --rollback] [--channel stable|nightly] | chat | write TASK | auto TASK | prepare KEYWORD | doctor | ask QUESTION | rank-batch < questions.json | reuse KEYWORD | context [QUALIFIED.NAME] | verify [FILTER] | finish"
     if args.is_empty() || args[0] == "--help" { return emit(usage, 0)? }
     let cmd = args[0]
@@ -117,7 +126,7 @@ priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std
         if cmd == "prepare" && !arg.is_empty() { prepare(exe, arg) }
         else if cmd == "context" { navigate(exe, arg) }
         else if cmd == "reuse" && !arg.is_empty() { reuse(exe, arg) }
-        else if cmd == "verify" && !arg.starts_with("-") { check_package(exe, false, arg) }
+        else if cmd == "verify" && valid_test_filter(arg) { check_package(exe, false, arg) }
         else if cmd == "finish" && arg.is_empty() { check_package(exe, true, "") }
         else { return problem(usage)? }
     }
@@ -127,7 +136,7 @@ priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std
 }
 
 pub fn main() -> u8 fails { std.sys.IoError } {
-    provide { std.sys.Host, std.os.Libc } { dispatch(std.os.args())? }
+    provide { std.sys.Host } { dispatch(std.os.args())? }
 }
 
 

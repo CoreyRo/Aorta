@@ -175,7 +175,7 @@ The two rounds used different builds of Artery before its rename to Aorta. The e
 
 ### What runs on your machine
 
-Aorta runs the Blood compiler and your project's tests with your permissions. Depending on your provider, it starts Claude Code, Codex or Windows curl. Updates use curl, certutil and an Aorta health check. Blood's native interface lets Aorta find the running executable so it can update the right copy. Use trusted projects and review edits before running tests.
+Aorta runs the Blood compiler and your project's tests with your permissions. Depending on your provider, it starts Claude Code, Codex or Windows curl. Updates use curl, certutil and an Aorta health check. Aorta asks Blood's `std.sys.Process` service which executable is running so it updates the right copy. Use trusted projects and review edits before running tests.
 
 The [Blood scan](https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml) runs on pull requests and pushes to `main`. See [what the scanner flags and how to report a vulnerability privately](SECURITY.md).
 

@@ -159,7 +159,7 @@ priv fn tool_result(mut session: Session, exe: str, version: str, action: Action
         "context" | "impact" => navigate(exe, arg)
         "ask" => ask(exe, arg, version)
         "check" => check_package(exe, false, "", true)
-        "verify" => if arg.trim().starts_with("-") { "ERROR: Invalid test filter." } else { check_package(exe, false, arg) }
+        "verify" => if valid_test_filter(arg) { check_package(exe, false, arg) } else { "ERROR: Invalid test filter." }
         "finish" => {
             let issue = finish_issue(review_edits(session))
             if !issue.is_empty() { return issue }

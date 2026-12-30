@@ -1,6 +1,7 @@
 namespace native
 
 test "Claude uses the configured absolute executable or the local installation" {
+    assert claude_executable(.Some(r"\tools\claude.exe"), .None).is_empty()
     assert claude_executable(.Some("claude.exe"), .None).is_empty()
     assert claude_executable(.Some(r"C:\tools\claude.cmd"), .None).is_empty()
     assert claude_executable(.None, .Some(r"C:\Users\u")) == r"C:\Users\u\.local\bin\claude.exe"

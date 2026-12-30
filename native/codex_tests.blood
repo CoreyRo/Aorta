@@ -1,6 +1,7 @@
 namespace native
 
 test "Codex uses an explicit executable or the desktop install" {
+    assert codex_executable(.Some(r"\tools\codex.exe"), .None).is_empty()
     assert codex_executable(.Some("codex.exe"), .Some(r"C:\Users\u")).is_empty()
     assert codex_executable(.Some(r"C:\cli\codex.cmd"), .None).is_empty()
     assert codex_executable(.Some(r"C:\custom\codex.exe"), .None) == r"C:\custom\codex.exe"

@@ -5,7 +5,7 @@ namespace native
 // must not change the release source or the certificate checks.
 priv fn update_tool_output(tool: str, args: Vec<str>, seconds: u64, limit: u64) -> str needs { std.sys.Env, std.sys.Process } {
     let root = std.sys.Env.var("SystemRoot") ?? return ""
-    if !std.path.OsPath.from_str(root).is_absolute() { return "" }
+    if !std.path.is_fully_qualified_win(root) { return "" }
     let cmd = std.sys.command(std.path.join(root, "System32/$tool"))
     cmd.args = args.clone()
     cmd.env = .Some(["SystemRoot=$root"])

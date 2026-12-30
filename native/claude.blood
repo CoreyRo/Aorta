@@ -5,7 +5,7 @@ priv fn claude_executable(override_path: Option<str>, profile: Option<str>) -> s
         let .Some(p) = profile else { return "" }
         std.path.join_in(.Windows, p, r".local\bin\claude.exe")
     }
-    if !std.path.is_abs_in(.Windows, path) || !std.text.ascii_lower_str(path).ends_with(".exe") { return "" }
+    if !std.path.is_fully_qualified_win(path) || !std.text.ascii_lower_str(path).ends_with(".exe") { return "" }
     path
 }
 

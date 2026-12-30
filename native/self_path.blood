@@ -1,5 +1,5 @@
 namespace native
 
-priv fn aorta_self_path() -> str needs { std.os.Libc } {
-    std.os.self_path() ?? ""
+priv fn aorta_self_path() -> str needs { std.sys.Process } {
+    std.sys.Process.self_path() ?? ""
 }

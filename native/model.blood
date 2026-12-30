@@ -43,7 +43,7 @@ pub fn complete(prompt: str) -> str needs { std.sys.Env, std.sys.Process, std.sy
         if key.byte(i) < 33 || key.byte(i) > 126 { return "ERROR: Invalid BLOOD_API_KEY." }
     }
     let root = std.sys.Env.var("SystemRoot") ?? ""
-    if !std.path.OsPath.from_str(root).is_absolute() { return "ERROR: Missing absolute SystemRoot." }
+    if !std.path.is_fully_qualified_win(root) { return "ERROR: Missing absolute SystemRoot." }
     let curl = std.path.join(root, "System32/curl.exe")
     if !(std.sys.Fs.exists(curl) ?? false) { return "ERROR: Windows system curl.exe is unavailable." }
     let cmd = std.sys.command(curl)

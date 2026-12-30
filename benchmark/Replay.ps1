@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 if ($Published -and $Run -ne 'opus') { throw 'Published submissions cover Opus only' }
 $dataset = if ($Published) { 'evidence' } else { 'results' }
 $cases = if ($Run -eq 'paired') { 'cases' } else { 'confirmation' }
-$blood = if ($env:BLOOD_BIN) { $env:BLOOD_BIN } else { (Get-Command blood.exe -CommandType Application).Source }
+$blood = & "$PSScriptRoot/Compiler.ps1"
 $base = Join-Path ([IO.Path]::GetTempPath()) ("blood-replay-" + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($base)
 try {

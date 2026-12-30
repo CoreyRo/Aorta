@@ -1,0 +1,22 @@
+namespace native
+
+test "verification accepts names and rejects flags and embedded NUL" {
+    assert valid_test_filter("")
+    assert valid_test_filter("parse an empty input")
+    assert !valid_test_filter("  --help")
+    assert !valid_test_filter("name\u{0}suffix")
+}
+
+test "compiler requires a fully qualified Windows executable" {
+    assert compiler_candidate(.Windows, r"C:\Program Files\Blood\blood.EXE")
+    assert compiler_candidate(.Windows, r"\\server\tools\blood.exe")
+    assert !compiler_candidate(.Windows, r"C:\tools\blood.cmd")
+    assert !compiler_candidate(.Windows, r"\tools\blood.exe")
+    assert !compiler_candidate(.Windows, r"C:tools\blood.exe")
+    assert !compiler_candidate(.Windows, "blood.exe")
+}
+
+test "compiler accepts an absolute extensionless POSIX binary" {
+    assert compiler_candidate(.Posix, "/opt/blood/bin/blood")
+    assert !compiler_candidate(.Posix, "./blood")
+}
