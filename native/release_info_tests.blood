@@ -1,0 +1,59 @@
+namespace native
+
+priv const RELEASE_TEST_HASH: str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+priv fn release_json(version: str, channel: str, blood: str, digest: str) -> str {
+    "{\"version\":\"$version\",\"channel\":\"$channel\",\"blood\":\"$blood\",\"sha256\":\"$digest\"}"
+}
+
+test "release accepts a complete stable or nightly manifest for the selected channel" {
+    let stable = release_json("0.2.0", "stable", "0.0.28", RELEASE_TEST_HASH)
+    let info = parse_release(stable, "stable")
+    assert info.is_some()
+    let .Some(value) = info else { return }
+    assert value.version == "0.2.0"
+    assert value.blood == "0.0.28"
+    assert value.sha256 == RELEASE_TEST_HASH
+    assert value.channel == "stable"
+    assert parse_release(stable, "nightly").is_none()
+    let nightly = release_json("0.2.1-nightly.20261230124559", "nightly", "0.0.28", RELEASE_TEST_HASH)
+    assert parse_release(nightly, "nightly").is_some()
+    assert parse_release(nightly, "stable").is_none()
+}
+
+test "release rejects ambiguous or incomplete JSON" {
+    let valid = release_json("0.2.0", "stable", "0.0.28", RELEASE_TEST_HASH)
+    for raw in ["", "[]", "{}", "$valid{}", valid.replace("}", ",\"channel\":\"stable\"}"),
+                valid.replace("}", ",\"url\":\"file.exe\"}"), valid.replace("\"0.2.0\"", "1"),
+                valid.replace("\"blood\":\"0.0.28\",", ""), valid.replace("}", ",}")] {
+        assert parse_release(raw, "stable").is_none()
+    }
+}
+
+test "release rejects malformed digests and unexpected versions" {
+    for digest in ["", "abc", "${RELEASE_TEST_HASH}0", RELEASE_TEST_HASH.replace("a", "A"), RELEASE_TEST_HASH.replace("9", "g")] {
+        assert parse_release(release_json("0.2.0", "stable", "0.0.28", digest), "stable").is_none()
+    }
+    for version in ["", "1", "1.0", "1.0.1.2", "0.02.1", "+0.2.0", "../1.2.3", "0.2.0/evil", "0.2.0 ", "1.0.0+meta", "1.0.0-nightly.1"] {
+        assert parse_release(release_json(version, "stable", "0.0.28", RELEASE_TEST_HASH), "stable").is_none()
+        assert parse_release(release_json("1.0.0", "stable", version, RELEASE_TEST_HASH), "stable").is_none()
+    }
+    for version in ["1.2.3", "1.2.3-nightly.", "1.2.3-nightly.01", "1.2.3-nightly.123456789012345", "1.2.3-nightly.2.1", "1.2.3-nightly.1/evil"] {
+        assert parse_release(release_json(version, "nightly", "0.0.28", RELEASE_TEST_HASH), "nightly").is_none()
+    }
+    assert parse_release(release_json("1.2.3", "preview", "0.0.28", RELEASE_TEST_HASH), "preview").is_none()
+}
+
+test "release precedence compares numbers then stable versus nightly" {
+    assert newer_release("1.0.0", "0.99.99")
+    assert newer_release("0.10.0", "0.9.9")
+    assert newer_release("0.2.10-nightly.1", "0.2.9")
+    assert newer_release("0.2.1-nightly.10", "0.2.1-nightly.9")
+    assert newer_release("0.2.1", "0.2.1-nightly.20261230")
+    assert !newer_release("0.2.1-nightly.20261230", "0.2.1")
+    assert !newer_release("0.2.1", "0.2.1")
+    assert !newer_release("0.2.1-nightly.1", "0.2.1-nightly.1")
+    assert !newer_release("0.2.1", "0.10.1")
+    assert !newer_release("0.2.1", "bad")
+    assert !newer_release("bad", "0.2.1")
+}

@@ -17,6 +17,7 @@
 
 <p align="center">
   <a href="#install-with-your-agent">Install</a> ·
+  <a href="#update-artery">Update</a> ·
   <a href="#pick-your-model">Models</a> ·
   <a href="#your-first-session">Walkthrough</a> ·
   <a href="benchmark/README.md">Benchmarks</a> ·
@@ -25,7 +26,7 @@
 
 Give Artery a task in plain English. It reads your [Blood](https://blood-lang.org/) package, looks up the APIs your compiler actually ships, proposes edits, and feeds failures back to the model until the code passes or the task stops. **You get to review each edit before it lands.**
 
-On two Blood development tasks, Artery finished in **43.72 seconds** with **15,890 tokens**. It was the fastest of four harnesses on both tasks. All four passed the same tests. [See exactly what we measured ↓](#same-model-four-harnesses)
+Artery finished both Blood tasks faster than **Pi, Claude Code, and OpenCode** with Opus 5.6, taking **43.72 seconds** and **15,890 tokens** in total. All four passed 11/11 tests. In a separate GPT comparison on the same tasks, Artery took **53.47 seconds** versus **236.25 seconds for OpenAI Codex**. [See the results ↓](#same-model-four-harnesses)
 
 ## Install with your agent
 
@@ -42,7 +43,30 @@ files, change my model defaults, or make paid calls during installation.
 
 **Prefer to install it yourself?** [Download the Windows ZIP](https://github.com/CoreyRo/Artery/releases/latest/download/Artery-windows-x64.zip) · [GitHub CLI](docs/INSTALL.md#github-cli) · [PowerShell](docs/INSTALL.md#powershell) · [Build from source](docs/INSTALL.md#build-from-source) · [Install as a project skill](docs/INSTALL.md#project-skill)
 
-Artery v0.1.0 requires **Windows x64 and Blood 0.0.28**. Start with [the official Blood site](https://blood-lang.org/) and check `blood --version`. The portable executable needs no separate Node, Python, MCP server, or vector database.
+Artery requires **Windows x64 and Blood 0.0.28**. Start with [the official Blood site](https://blood-lang.org/) and check `blood --version`. The portable executable needs no separate Node, Python, MCP server, or vector database.
+
+## Update Artery
+
+**Coming from v0.1.0?** [Copy the one-time upgrade commands](docs/INSTALL.md#upgrade-from-v010) or give your agent this prompt.
+
+```text
+Upgrade my existing Artery v0.1.0 install using the verified latest ZIP
+from https://github.com/CoreyRo/Artery/releases/latest. Follow the
+v0.1.0 steps in docs/INSTALL.md. Run Upgrade.ps1 against my installed
+artery.exe, keep the rollback copy and verify artery version and doctor.
+```
+
+**Already on v0.2.0 or newer?** Run `artery update` from any directory. Artery checks Blood compatibility and the download’s SHA-256, installs the executable, runs a health check and restores the previous build if the check fails.
+
+| Command | Purpose |
+|---|---|
+| `artery version` | Print the installed version |
+| `artery update --check` | Look for a release without installing |
+| `artery update` | Install the latest compatible update on your channel |
+| `artery update --rollback` | Restore the previous verified executable |
+| `artery doctor` | Inspect Artery, the active channel, Blood and its guides |
+
+Stable is the default. Try `artery update --channel nightly` for preview builds or `artery update --channel stable` to switch back. Chat and supervised writes check GitHub once per UTC day and only show a notice. Set `$env:ARTERY_NO_UPDATE_CHECK = '1'` to turn off startup checks. [Channels, offline use and recovery](docs/INSTALL.md#updates-and-recovery)
 
 ## Pick your model
 

@@ -81,6 +81,67 @@ For a coding agent that reads project skills, run the following from a source bu
 
 This adds `.agents/skills/artery/SKILL.md` and the local executable. Existing skill directories are preserved. Ask your host to read that file and use the local inspection commands. If your host uses another discovery location, point it at the file explicitly. For standalone chat, skip the skill.
 
-## Upgrade or remove
+## Upgrade from v0.1.0
 
-Exit Artery. Move the old executable aside before installing a different build. To uninstall, remove the executable and its directory if empty, then remove that directory from your user PATH. Remove any optional project skill separately. Your Blood packages and provider logins are independent of this installation.
+The first release predates self-update. Close existing sessions. In **an empty directory**, run this one-time upgrade in PowerShell 7. It downloads and verifies the new Windows ZIP and uses its bundled Blood updater to replace the original official v0.1.0 binary.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$base = 'https://github.com/CoreyRo/Artery/releases/latest/download'
+$zip = 'Artery-windows-x64.zip'
+if (Test-Path ./Artery) { throw 'Start in an empty directory' }
+Invoke-WebRequest "$base/$zip" -OutFile $zip
+Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile SHA256SUMS.txt
+$sums = Get-Content ./SHA256SUMS.txt
+$hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+if ($sums -notcontains "$hash  $zip") { throw 'Checksum mismatch' }
+Expand-Archive $zip -DestinationPath .
+./Artery/Upgrade.ps1
+```
+
+For a portable executable, another installation directory, or a project skill, replace the last line with the appropriate command. Supply the absolute path of the **old** executable.
+
+```powershell
+./Artery/Upgrade.ps1 -Target 'C:\Tools\Artery\artery.exe'
+./Artery/Upgrade.ps1 -Target 'C:\work\my-project\.agents\skills\artery\artery.exe'
+```
+
+The default location is `%LOCALAPPDATA%\Programs\Artery\artery.exe`. Locally compiled builds may have a different checksum. For those, keep the old file as a backup and use the normal [installation instructions](#verify-and-install). You can also run the new portable executable directly. Finish with `artery version` and `artery doctor`.
+
+## Updates and recovery
+
+From v0.2.0 onward, the updater targets the executable you launched. Use `Get-Command artery.exe -All` to check for multiple installations. Run the update separately on each copy. It leaves project files, provider settings and login state alone. To refresh documentation or a skill file, use the latest ZIP.
+
+```powershell
+artery update --check
+artery update
+artery doctor
+```
+
+Chat and write check the public GitHub manifest at most once per UTC day per version and channel when the local cache is available. The notice sends no project files, model requests or API keys. Startup checks are best effort. Set `$env:ARTERY_NO_UPDATE_CHECK = '1'` for offline work. Explicit checks still run. Auto, version, doctor and local inspection commands skip the startup check.
+
+### Stable and nightly
+
+Stable releases use [GitHub Latest](https://github.com/CoreyRo/Artery/releases/latest). [Nightly](https://github.com/CoreyRo/Artery/releases/tag/nightly) is an opt-in prerelease channel. Preview builds are published as available. The installed version selects its channel unless you override it with `ARTERY_CHANNEL` or an explicit flag. An explicit channel switch can select an older version.
+
+```powershell
+artery update --check --channel nightly
+artery update --channel nightly
+artery update --channel stable
+```
+
+Artery downloads the release manifest and Windows executable over HTTPS with Windows system curl, then checks SHA-256 using System32 certutil. Both assets come from the same GitHub repository. This detects corruption and mismatches. It does not protect against a compromised publisher. Releases are unsigned. The latest version on the selected channel must support your installed Blood compiler. Set `BLOOD_BIN` if you keep multiple compilers. An unavailable manifest, incompatible compiler or failed checksum stops installation.
+
+### Rollback
+
+Use `artery update --rollback` to exchange the current and previous builds. It checks the saved digest before restoring the previous file and runs doctor afterward. Set `BLOOD_BIN` for the previous version if its compiler requirement differs. Returning to v0.1.0 removes the update command, so keep the ZIP for the next upgrade.
+
+The updater needs a writable local directory without linked parents. It uses adjacent files for locking, staging and a single backup. A failed post-install probe triggers automatic restoration. An abrupt process kill or power loss between renames may require manual recovery.
+
+1. Close all Artery sessions. Preserve a copy of the entire installation directory. Leave the lock file alone.
+2. If `artery.exe.swapping.exe` remains, it is the pre-swap image. Verify its hash against a trusted copy of the prior release before restoring it to `artery.exe`. Move any existing executable aside first. Never run a leftover `.pending.exe`.
+3. If the backup digest is missing or inconsistent, move the backup and sidecar aside together. If you cannot verify the old build, install the [verified ZIP](#verify-and-install) into a clean directory. Run `artery doctor` before resuming work.
+
+## Remove
+
+Exit Artery, remove its dedicated installation directory and remove that directory from your user PATH. Remove any optional project skill separately. Your Blood packages and provider logins are independent of this installation.

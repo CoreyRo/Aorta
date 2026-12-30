@@ -1,0 +1,102 @@
+namespace native
+
+// Only accept local drive paths. Reject aliases, alternate streams and linked parents
+// before deriving any sibling names from the running image.
+priv fn swap_path(exe: str) -> bool needs { std.sys.Fs } {
+    let path = exe.replace("\\", "/")
+    if path.len() < 8 || !std.text.is_ascii_alpha(path.byte(0)) || path.byte(1) != 58 || path.byte(2) != 47 { return false }
+    if !std.text.ascii_lower_str(path).ends_with(".exe") { return false }
+    let start: u64 = 3
+    for i in 3..=path.len() {
+        if i < path.len() && path.byte(i) != 47 {
+            let b = path.byte(i)
+            if b < 32 || b == 34 || b == 42 || b == 58 || b == 60 || b == 62 || b == 63 || b == 124 { return false }
+        } else {
+            if start == i || path.byte(i - 1) == 46 || path.byte(i - 1) == 32 { return false }
+            let stem = std.text.ascii_lower_str(path[start..i].clone().split(".")[0].trim())
+            if stem == "con" || stem == "aux" || stem == "prn" || stem == "nul" || stem == "conin$" || stem == "conout$" { return false }
+            if (stem.starts_with("com") || stem.starts_with("lpt")) && stem.len() == 4 && std.text.is_ascii_digit(stem.byte(3)) { return false }
+            if i < path.len() {
+                let .Ok(parent) = try std.sys.Fs.lstat(path[0..i]) else { return false }
+                if parent.kind != .Dir { return false }
+            }
+            start = i + 1
+        }
+    }
+    true
+}
+
+priv fn swap_regular(path: str) -> bool needs { std.sys.Fs } {
+    let .Ok(info) = try std.sys.Fs.lstat(path) else { return false }
+    info.kind == .File && info.nlink == 1
+}
+
+priv fn swap_missing(path: str) -> bool needs { std.sys.Fs } {
+    let _ = std.sys.Fs.lstat(path) catch { e => return e.kind is .NotFound }
+    false
+}
+
+priv fn swap_probe(exe: str, expected: str) -> str needs { std.sys.Process } {
+    if !expected.is_empty() {
+        let version = run(exe, ["version"], 15)
+        if version.status != 0 || !(version.stdout == expected || version.stdout == "$expected\n" || version.stdout == "$expected\r\n") { return "version check failed" }
+    }
+    let doctor = run(exe, ["doctor"], 60)
+    let result: ResponseStatus = std.json.decode(doctor.stdout) ?? ResponseStatus { ok: false }
+    if doctor.status != 0 || !result.ok { return "doctor failed" }
+    ""
+}
+
+priv fn swap_restore(exe: str, incoming: str, reason: str) -> str needs { std.sys.Fs } {
+    let staged = "$exe.swapping.exe"
+    if !swap_missing(exe) && (!swap_missing(incoming) || (try std.sys.Fs.rename(exe, incoming)).is_err()) {
+        return "ERROR: $reason. Cannot move replacement aside. Recover the original from $staged."
+    }
+    if (try std.sys.Fs.rename(staged, exe)).is_err() {
+        return "ERROR: $reason. Restore failed. Recover the original from $staged."
+    }
+    "ERROR: $reason. Original executable restored."
+}
+
+// Caller holds the update lock and has verified the pending image against the release digest.
+// Never discard the previous backup until the installed image passes both probes.
+priv fn artery_swap(exe: str, candidate: str, expected: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    let rollback = candidate.is_empty()
+    if rollback != expected.is_empty() || (!rollback && candidate != "$exe.pending.exe") {
+        return "ERROR: invalid update candidate or version."
+    }
+    if !swap_path(exe) || !swap_regular(exe) { return "ERROR: unsafe or missing executable." }
+    let backup = "$exe.previous.exe"
+    let digest = "$backup.sha256"
+    let staged = "$exe.swapping.exe"
+    let incoming = if rollback { backup.clone() } else { candidate.clone() }
+    if !swap_missing(staged) { return "ERROR: unresolved update. Check $staged before retrying." }
+    if !swap_regular(incoming) { return "ERROR: missing or unsafe replacement at $incoming." }
+    let has_backup = !swap_missing(backup)
+    let previous = ""
+    if has_backup {
+        if !swap_regular(backup) || !swap_regular(digest) { return "ERROR: unsafe or incomplete backup." }
+        let .Ok(bytes) = try std.sys.Fs.read_regular_bounded_nofollow(digest, 64) else { return "ERROR: unreadable backup digest." }
+        previous = bytes.to_str() ?? ""
+        if previous.len() != 64 || previous != artery_sha256(backup) { return "ERROR: backup SHA-256 mismatch." }
+    } else if !swap_missing(digest) { return "ERROR: orphaned backup digest." }
+    let current = artery_sha256(exe)
+    if current.len() != 64 { return "ERROR: cannot hash current executable." }
+    if (try std.sys.Fs.rename(exe, staged)).is_err() { return "ERROR: cannot move running executable." }
+    if (try std.sys.Fs.rename(incoming, exe)).is_err() {
+        return swap_restore(exe, incoming, "cannot install replacement")
+    }
+    let reason = swap_probe(exe, expected)
+    if !reason.is_empty() { return swap_restore(exe, incoming, reason) }
+    if (try std.sys.Fs.write_atomic(digest, current)).is_err() {
+        return swap_restore(exe, incoming, "cannot save backup digest")
+    }
+    if (try std.sys.Fs.rename(staged, backup)).is_err() {
+        let repaired = if has_backup {
+            (try std.sys.Fs.write_atomic(digest, previous)).is_ok()
+        } else { (try std.sys.Fs.remove(digest)).is_ok() }
+        let detail = if repaired { "cannot save backup" } else { "cannot save backup or restore $digest" }
+        return swap_restore(exe, incoming, detail)
+    }
+    if rollback { "OK: rolled back. Backup at $backup." } else { "OK: updated to $expected. Backup at $backup." }
+}

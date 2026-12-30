@@ -154,6 +154,7 @@ try {
     if ($PSCmdlet.ParameterSetName -eq 'All') {
         & "$PSScriptRoot/Test-Repairs.ps1"
         & "$PSScriptRoot/Test-Agent.ps1"
+        & "$PSScriptRoot/Test-Update.ps1"
         foreach ($name in 'baseline','assisted') {
             $submission = Join-Path $root $name
             Copy-Item -LiteralPath (Join-Path $PSScriptRoot "comparisons/$name") -Destination $submission -Recurse

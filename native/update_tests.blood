@@ -1,0 +1,20 @@
+namespace native
+
+test "same-channel update never downgrades, explicit switches work both ways" {
+    let stable = ReleaseInfo { version: "0.2.0", channel: "stable", blood: "0.0.28", sha256: "" }
+    let preview = ReleaseInfo { version: "0.2.1-nightly.20261230", channel: "nightly", blood: "0.0.28", sha256: "" }
+    assert update_available("0.1.9", stable)
+    assert !update_available("0.2.0", stable)
+    assert !update_available("0.3.0", stable)
+    assert update_available("0.2.0", preview)
+    assert update_available("0.2.1-nightly.20261230", stable)
+    assert !update_available("0.2.1-nightly.20261231", preview)
+}
+
+test "invalid update options fail without a download" {
+    provide { std.sys.Host } {
+        assert update_command(["update", "--channel", "preview"], "").starts_with("ERROR:")
+        assert update_command(["update", "--rollback", "--check"], "").starts_with("ERROR:")
+        assert update_command(["update", "--upgrade-from-v1", "../artery.exe"], "").starts_with("ERROR:")
+    }
+}

@@ -1,0 +1,73 @@
+namespace native
+
+priv struct ReleaseInfo {
+    pub version: str
+    pub blood: str
+    pub sha256: str
+    pub channel: str
+}
+
+priv fn release_parts(version: str) -> Option<Vec<u64>> {
+    let parts = version.split("-nightly.")
+    if parts.len() > 2 { return .None }
+    let numbers = parts[0].split(".")
+    if numbers.len() != 3 { return .None }
+    if parts.len() == 2 {
+        if parts[1].len() > 14 { return .None }
+        numbers.push(parts[1].clone())
+    }
+    let result: Vec<u64> = []
+    for number in numbers {
+        if number.is_empty() || (number.len() > 1 && number.starts_with("0")) { return .None }
+        for i in 0..number.len() {
+            if !std.text.is_ascii_digit(number.byte(i)) { return .None }
+        }
+        let parsed: Option<u64> = try std.num.parse_u64(number)
+        let .Some(value) = parsed else { return .None }
+        result.push(value)
+    }
+    .Some(move result)
+}
+
+priv fn newer_release(candidate: str, installed: str) -> bool {
+    let .Some(next) = release_parts(candidate) else { return false }
+    let .Some(current) = release_parts(installed) else { return false }
+    for i in 0..3 {
+        if next[i] != current[i] { return next[i] > current[i] }
+    }
+    // A stable release follows all nightlies with the same core version.
+    if next.len() != current.len() { return next.len() == 3 }
+    next.len() == 4 && next[3] > current[3]
+}
+
+priv fn read_release(raw: str, channel: str) -> Option<ReleaseInfo> fails { std.json.Bad } {
+    let parser = std.json.Pull.new(raw)
+    parser.enter_object()?
+    let fields: Map<str, str> = Map.new()
+    loop {
+        let .Some(raw_key) = parser.next_field_key()? else { break }
+        let key = std.json.key_str(raw_key)?
+        if !(key == "version" || key == "blood" || key == "sha256" || key == "channel") { return .None }
+        if fields.contains(key) { return .None }
+        fields.insert(move key, parser.read_str()?)
+    }
+    if !parser.at_end() { return .None }
+    let .Some(version) = fields.lookup("version") else { return .None }
+    let .Some(blood) = fields.lookup("blood") else { return .None }
+    let .Some(sha256) = fields.lookup("sha256") else { return .None }
+    let .Some(declared) = fields.lookup("channel") else { return .None }
+    let .Some(parts) = release_parts(version) else { return .None }
+    let .Some(compiler) = release_parts(blood) else { return .None }
+    if compiler.len() != 3 || declared != channel { return .None }
+    if channel != (if parts.len() == 3 { "stable" } else { "nightly" }) { return .None }
+    if sha256.len() != 64 { return .None }
+    for i in 0..sha256.len() {
+        let byte = sha256.byte(i)
+        if !std.text.is_ascii_digit(byte) && !(byte >= 97 && byte <= 102) { return .None }
+    }
+    .Some(ReleaseInfo { version: move version, blood: move blood, sha256: move sha256, channel: move declared })
+}
+
+priv fn parse_release(raw: str, channel: str) -> Option<ReleaseInfo> {
+    read_release(raw, channel) catch { std.json.Bad { .. } => .None }
+}

@@ -1,0 +1,5 @@
+namespace native
+
+priv fn artery_self_path() -> str needs { std.os.Libc } {
+    std.os.self_path() ?? ""
+}
