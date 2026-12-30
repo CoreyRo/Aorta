@@ -17,8 +17,8 @@ priv fn update_tool_output(tool: str, args: Vec<str>, seconds: u64, limit: u64) 
 
 priv fn update_manifest_url(channel: str) -> str {
     match channel {
-        "stable" => "https://github.com/CoreyRo/Artery/releases/latest/download/artery-update.json"
-        "nightly" => "https://github.com/CoreyRo/Artery/releases/download/nightly/artery-update.json"
+        "stable" => "https://github.com/CoreyRo/Aorta/releases/latest/download/aorta-update.json"
+        "nightly" => "https://github.com/CoreyRo/Aorta/releases/download/nightly/aorta-update.json"
         _ => ""
     }
 }
@@ -27,7 +27,7 @@ priv fn update_curl_args(seconds: u64, size_limit: u64) -> Vec<str> {
     ["-q", "--silent", "--fail", "--globoff", "--noproxy", "*", "--location",
      "--max-redirs", "5", "--proto", "=https", "--proto-redir", "=https",
      "--tlsv1.2", "--connect-timeout", "3", "--max-time", "$seconds",
-     "--max-filesize", "$size_limit", "--write-out", "ARTERY_STATUS=%{http_code}"]
+     "--max-filesize", "$size_limit", "--write-out", "AORTA_STATUS=%{http_code}"]
 }
 
 priv fn fetch_manifest(channel: str, quiet: bool) -> str needs { std.sys.Env, std.sys.Process } {
@@ -38,7 +38,7 @@ priv fn fetch_manifest(channel: str, quiet: bool) -> str needs { std.sys.Env, st
     args.push("--url")
     args.push(url)
     let output = update_tool_output("curl.exe", args, seconds + 1, 65600)
-    let marker = "ARTERY_STATUS=200"
+    let marker = "AORTA_STATUS=200"
     if !output.ends_with(marker) { return "" }
     output[0..output.len() - marker.len()].clone()
 }
@@ -49,8 +49,8 @@ priv fn fetch_candidate(version: str, destination: str) -> bool needs { std.sys.
     args.push(destination.clone())
     args.push("--url")
     let tag = if version.contains("-nightly.") { "nightly" } else { "v$version" }
-    args.push("https://github.com/CoreyRo/Artery/releases/download/$tag/artery-windows-x64.exe")
-    update_tool_output("curl.exe", args, 182, 4096) == "ARTERY_STATUS=200"
+    args.push("https://github.com/CoreyRo/Aorta/releases/download/$tag/aorta-windows-x64.exe")
+    update_tool_output("curl.exe", args, 182, 4096) == "AORTA_STATUS=200"
 }
 
 // certutil localizes its explanatory text. Accept only a complete digest
@@ -67,6 +67,6 @@ priv fn update_certutil_digest(output: str) -> str {
     digest
 }
 
-priv fn artery_sha256(path: str) -> str needs { std.sys.Env, std.sys.Process } {
+priv fn aorta_sha256(path: str) -> str needs { std.sys.Env, std.sys.Process } {
     update_certutil_digest(update_tool_output("certutil.exe", ["-hashfile", path.clone(), "SHA256"], 30, 8192))
 }

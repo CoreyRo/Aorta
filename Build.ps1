@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Database = (Join-Path $env:LOCALAPPDATA 'Artery\build-db')
+    [string]$Database = (Join-Path $env:LOCALAPPDATA 'Aorta\build-db')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^blood 0\.0\.28(?:\s|$)') {
 
 $Database = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Database)
 $bin = Join-Path $PSScriptRoot 'bin'
-$output = Join-Path $bin 'artery.exe'
+$output = Join-Path $bin 'aorta.exe'
 [void][IO.Directory]::CreateDirectory($bin)
 if ([IO.File]::GetAttributes($bin) -band [IO.FileAttributes]::ReparsePoint) {
     throw "Refusing to build into a linked directory at $bin"

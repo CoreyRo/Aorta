@@ -1,0 +1,6 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' fill='currentColor' role='img' aria-label='Aorta'>
+  <title>Aorta</title>
+  <!-- Aortic arch -->
+  <path d='M13 96 L24 60 C29 45 37 35 49 30 L46 17 Q45 13 49 12 L54 11 Q58 10 59 14 L63 26 Q68 25 73 26 L77 12 Q78 9 82 10 L87 12 Q91 13 89 17 L85 29 Q90 31 94 34 L103 24 Q106 21 109 24 L113 28 Q116 31 113 34 L104 45 C113 60 112 77 104 91 L87 120 L76 102 L86 84 C95 68 92 53 80 47 C66 40 52 46 47 61 L38 87 Z'/>
+  <path d='M20 107 L39 100 L36 109 L17 116 Z'/>
+</svg>

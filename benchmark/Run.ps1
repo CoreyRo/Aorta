@@ -6,7 +6,7 @@ $folder = Join-Path $PSScriptRoot "results/$Run"
 $suite = if ($Confirmation) { 'confirmation' } else { 'cases' }
 $cases = Join-Path $PSScriptRoot $suite
 $ids = if ($Confirmation) { 'alarm-debounce','label-expansion' } else { 'scanner-runs','manifest-pages','dispatch-quota' }
-$exe = Join-Path $PSScriptRoot '../bin/artery.exe'
+$exe = Join-Path $PSScriptRoot '../bin/aorta.exe'
 $actual = Get-ChildItem $cases -Recurse -File | Sort-Object FullName | ForEach-Object {
     "$((Get-FileHash -LiteralPath $_.FullName).Hash) $([IO.Path]::GetRelativePath($cases,$_.FullName))"
 }

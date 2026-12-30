@@ -5,8 +5,8 @@ test "swap rejects aliases and unexpected destinations" {
         for path in ["app.exe", "C:app.exe", "C:/../app.exe", "C:/app.exe:bad.exe", "C:/NUL.exe", "C:/x./app.exe", "C:/app.exe ", "Céapp.exe", "C://app.exe"] {
             assert !swap_path(path)
         }
-        assert artery_swap("C:/app.exe", "C:/other.exe", "0.2.0").starts_with("ERROR:")
-        assert artery_swap("C:/app.exe", "", "0.2.0").starts_with("ERROR:")
+        assert aorta_swap("C:/app.exe", "C:/other.exe", "0.2.0").starts_with("ERROR:")
+        assert aorta_swap("C:/app.exe", "", "0.2.0").starts_with("ERROR:")
     }
 }
 
@@ -21,19 +21,19 @@ test "swap restores the original on a failed probe and rejects a tampered rollba
             let backup = "$exe.previous.exe"
             std.sys.write_text(exe, "original")?
             std.sys.write_text(pending, "not a Windows program")?
-            let failed = artery_swap(exe, pending, "0.2.0")
+            let failed = aorta_swap(exe, pending, "0.2.0")
             assert failed.contains("Original executable restored")
             assert std.sys.Fs.read_text(exe)? == "original"
             assert std.sys.Fs.read_text(pending)? == "not a Windows program"
             assert swap_missing("$exe.swapping.exe")
             assert swap_missing(backup)
             std.sys.write_text(backup, "tampered")?
-            std.sys.write_text("$backup.sha256", artery_sha256(exe))?
-            assert artery_swap(exe, "", "").contains("SHA-256 mismatch")
+            std.sys.write_text("$backup.sha256", aorta_sha256(exe))?
+            assert aorta_swap(exe, "", "").contains("SHA-256 mismatch")
             assert std.sys.Fs.read_text(exe)? == "original"
             assert std.sys.Fs.read_text(backup)? == "tampered"
-            std.sys.write_text("$backup.sha256", artery_sha256(backup))?
-            assert artery_swap(exe, "", "").contains("doctor failed")
+            std.sys.write_text("$backup.sha256", aorta_sha256(backup))?
+            assert aorta_swap(exe, "", "").contains("doctor failed")
             assert std.sys.Fs.read_text(exe)? == "original"
             assert std.sys.Fs.read_text(backup)? == "tampered"
         }

@@ -1,6 +1,6 @@
 #requires -Version 7.0
 $ErrorActionPreference = 'Stop'
-$cli = Join-Path $PSScriptRoot 'bin/artery.exe'
+$cli = Join-Path $PSScriptRoot 'bin/aorta.exe'
 $fixtures = Join-Path $PSScriptRoot 'fixtures/repairs'
 $cases = Get-Content -LiteralPath (Join-Path $fixtures 'cases.json') -Raw | ConvertFrom-Json
 $guidance = @{

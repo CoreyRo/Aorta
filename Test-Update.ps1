@@ -3,14 +3,14 @@
 param([string]$LegacyExe)
 
 $ErrorActionPreference = 'Stop'
-$root = Join-Path ([IO.Path]::GetTempPath()) ("Artery update " + [Guid]::NewGuid().ToString('N'))
+$root = Join-Path ([IO.Path]::GetTempPath()) ("Aorta update " + [Guid]::NewGuid().ToString('N'))
 $source = Join-Path $root 'native'
 $install = Join-Path $root 'installed with spaces'
-$exe = Join-Path $install 'artery.exe'
-$candidate = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'bin/artery.exe')).Path
+$exe = Join-Path $install 'aorta.exe'
+$candidate = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'bin/aorta.exe')).Path
 $candidateHash = (Get-FileHash -LiteralPath $candidate).Hash.ToLowerInvariant()
 $version = & $candidate version
-if ($LASTEXITCODE -or !$version) { throw 'Build Artery before testing the updater.' }
+if ($LASTEXITCODE -or !$version) { throw 'Build Aorta before testing the updater.' }
 $channel = if ($version.Contains('-nightly.')) { 'nightly' } else { 'stable' }
 $manifest = @{ version = $version; blood = '0.0.28'; sha256 = $candidateHash; channel = $channel }
 $payload = $candidate
@@ -26,11 +26,11 @@ function Invoke-Fixture([string[]]$Arguments, [bool]$Success = $true, [switch]$N
     $start.RedirectStandardInput = $true
     foreach ($arg in $Arguments) { $start.ArgumentList.Add($arg) }
     $start.Environment['BLOOD_BIN'] = $compiler
-    $start.Environment['ARTERY_CHANNEL'] = $channel
-    $start.Environment['ARTERY_NO_UPDATE_CHECK'] = if ($Notify) { '0' } else { '1' }
+    $start.Environment['AORTA_CHANNEL'] = $channel
+    $start.Environment['AORTA_NO_UPDATE_CHECK'] = if ($Notify) { '0' } else { '1' }
     $start.Environment['LOCALAPPDATA'] = Join-Path $root 'local profile'
-    $start.Environment['ARTERY_FIXTURE_MANIFEST'] = ConvertTo-Json -Compress $manifest
-    $start.Environment['ARTERY_FIXTURE_PAYLOAD'] = $payload
+    $start.Environment['AORTA_FIXTURE_MANIFEST'] = ConvertTo-Json -Compress $manifest
+    $start.Environment['AORTA_FIXTURE_PAYLOAD'] = $payload
     $process = [Diagnostics.Process]::Start($start)
     try {
         $process.StandardInput.Close()
@@ -38,11 +38,11 @@ function Invoke-Fixture([string[]]$Arguments, [bool]$Success = $true, [switch]$N
         $stderr = $process.StandardError.ReadToEndAsync()
         if (!$process.WaitForExit(60000)) {
             $process.Kill($true)
-            throw "Timed out running artery $Arguments"
+            throw "Timed out running aorta $Arguments"
         }
         $output = ($stdout.GetAwaiter().GetResult() + $stderr.GetAwaiter().GetResult()).Trim()
         if (($process.ExitCode -eq 0) -ne $Success) {
-            throw "Unexpected exit $($process.ExitCode) running artery $Arguments. $output"
+            throw "Unexpected exit $($process.ExitCode) running aorta $Arguments. $output"
         }
         return $output
     } finally { $process.Dispose() }
@@ -68,7 +68,7 @@ try {
         Copy-Item -Destination $source
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Build.ps1') -Destination $root
     $versionFile = Join-Path $source 'update.blood'
-    $sourceText = Replace-Once ([IO.File]::ReadAllText($versionFile)) ('priv const ARTERY_VERSION: str = "' + $version + '"') 'priv const ARTERY_VERSION: str = "0.1.9"'
+    $sourceText = Replace-Once ([IO.File]::ReadAllText($versionFile)) ('priv const AORTA_VERSION: str = "' + $version + '"') 'priv const AORTA_VERSION: str = "0.1.9"'
     [IO.File]::WriteAllText($versionFile, $sourceText)
     $ioFile = Join-Path $source 'update_io.blood'
     $sourceText = [IO.File]::ReadAllText($ioFile)
@@ -79,22 +79,22 @@ try {
 
 priv fn fetch_manifest(channel: str, quiet: bool) -> str needs { std.sys.Env, std.sys.Process } {
     if channel != "$channel" { return "" }
-    std.sys.Env.var("ARTERY_FIXTURE_MANIFEST") ?? ""
+    std.sys.Env.var("AORTA_FIXTURE_MANIFEST") ?? ""
 }
 
 priv fn fetch_candidate(version: str, destination: str) -> bool needs { std.sys.Env, std.sys.Process, std.sys.Fs } {
-    let path = std.sys.Env.var("ARTERY_FIXTURE_PAYLOAD") ?? return false
+    let path = std.sys.Env.var("AORTA_FIXTURE_PAYLOAD") ?? return false
     (try std.sys.Fs.copy_file(path, destination)).is_ok()
 }
 "@
     [IO.File]::WriteAllText($ioFile, $sourceText)
     & (Join-Path $root 'Build.ps1') -Database (Join-Path $root 'build db')
-    Copy-Item -LiteralPath (Join-Path $root 'bin/artery.exe') -Destination $exe
+    Copy-Item -LiteralPath (Join-Path $root 'bin/aorta.exe') -Destination $exe
     $previousHash = (Get-FileHash -LiteralPath $exe).Hash
     Assert-Installed $previousHash '0.1.9'
     Copy-Item "$PSScriptRoot/fixtures/sample/package.blood" $install
     if ((Invoke-Fixture -Arguments 'chat').Contains('available (')) { throw 'Disabled check displayed a notice' }
-    if (!(Invoke-Fixture -Arguments 'chat' -Notify).Contains("Artery $version available")) { throw 'Missing startup notice' }
+    if (!(Invoke-Fixture -Arguments 'chat' -Notify).Contains("Aorta $version available")) { throw 'Missing startup notice' }
     if ((Invoke-Fixture -Arguments 'chat' -Notify).Contains('available (')) { throw 'Repeated daily notice' }
     $null = Invoke-Fixture -Arguments @('update','--channel','untrusted') -Success $false
 
@@ -123,13 +123,13 @@ priv fn fetch_candidate(version: str, destination: str) -> bool needs { std.sys.
         $legacy = Join-Path $root 'legacy'
         [void][IO.Directory]::CreateDirectory($legacy)
         $old = Join-Path $legacy 'artery.exe'
+        $new = Join-Path $legacy 'aorta.exe'
         Copy-Item -LiteralPath $LegacyExe -Destination $old
         $hash = (Get-FileHash $old).Hash
         $null = & "$PSScriptRoot/Upgrade.ps1" -Target $old
-        if ((Get-FileHash $old).Hash -ne $candidateHash) { throw 'Legacy upgrade failed' }
-        $null = & $old update --rollback
-        if ($LASTEXITCODE -or (Get-FileHash $old).Hash -ne $hash) { throw 'Legacy rollback failed' }
-        Write-Host 'Verified migration and exact rollback to 0.1.0.'
+        $null = & "$PSScriptRoot/Upgrade.ps1" -Target $old
+        if ((Get-FileHash $new).Hash -ne $candidateHash -or (Get-FileHash $old).Hash -ne $hash) { throw 'Migration failed' }
+        Write-Host 'Verified side-by-side migration from Artery.'
     }
 
     $payload = Join-Path $root 'broken candidate.exe'
@@ -142,7 +142,7 @@ priv fn fetch_candidate(version: str, destination: str) -> bool needs { std.sys.
 } finally {
     $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/')
     if ((Split-Path -Parent ([IO.Path]::GetFullPath($root))) -eq $temp -and
-        (Split-Path -Leaf $root) -match '^Artery update [0-9a-f]{32}$' -and
+        (Split-Path -Leaf $root) -match '^Aorta update [0-9a-f]{32}$' -and
         (Test-Path -LiteralPath $root)) {
         Remove-Item -LiteralPath $root -Recurse -Force
     }

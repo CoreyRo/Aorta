@@ -262,7 +262,7 @@ priv fn chat(exe: str, version: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.
     display("Blood", "$version\nDescribe a change. /map, /check, /finish, /ask question, /exit. Review each edit before applying.")
     let prior = ""
     loop {
-        let task = prompt_line("artery> ")
+        let task = prompt_line("aorta> ")
         if task.is_empty() || task == "/exit" { break }
         if task == "/map" { display("Map", navigate(exe, ""))
             continue }

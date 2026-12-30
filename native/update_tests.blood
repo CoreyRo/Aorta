@@ -15,6 +15,6 @@ test "invalid update options fail without a download" {
     provide { std.sys.Host } {
         assert update_command(["update", "--channel", "preview"], "").starts_with("ERROR:")
         assert update_command(["update", "--rollback", "--check"], "").starts_with("ERROR:")
-        assert update_command(["update", "--upgrade-from-v1", "../artery.exe"], "").starts_with("ERROR:")
+        assert update_command(["update", "--migrate", "../artery.exe"], "").starts_with("ERROR:")
     }
 }

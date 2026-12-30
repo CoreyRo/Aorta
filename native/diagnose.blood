@@ -77,7 +77,7 @@ pub fn explain(stage: str, diagnostics: Vec<str>, filter: str) -> str {
             return repair("output_limit", "Run the reported Blood stage directly to inspect the output that exceeded the harness capture limit.", "", args)
         }
         if note.starts_with("cannot run ") {
-            return repair("compiler_unavailable", "Check the executable path in the runner error. Set BLOOD_BIN to the absolute compiler path and run artery doctor.", "", ["doctor"])
+            return repair("compiler_unavailable", "Check the executable path in the runner error. Set BLOOD_BIN to the absolute compiler path and run aorta doctor.", "", ["doctor"])
         }
     }
     // A parse failure can hide a declaration and cause earlier unbound-name errors.

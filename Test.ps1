@@ -9,9 +9,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $fixtures = Join-Path $PSScriptRoot 'fixtures'
-$root = Join-Path ([IO.Path]::GetTempPath()) ("artery-" + [Guid]::NewGuid().ToString('N'))
+$root = Join-Path ([IO.Path]::GetTempPath()) ("aorta-" + [Guid]::NewGuid().ToString('N'))
 $project = Join-Path $root 'sample'
-$cli = Join-Path $project '.agents/skills/artery/artery.exe'
+$cli = Join-Path $project '.agents/skills/aorta/aorta.exe'
 
 function Invoke-Checked {
     param([string]$File, [string[]]$Arguments, [int]$Expected = 0, [string]$Directory = $project)

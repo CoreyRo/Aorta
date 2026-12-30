@@ -8,7 +8,7 @@ $project = Join-Path $root 'sample'
 $source = Join-Path $project 'lib.blood'
 $db = Join-Path $root 'db'
 $fixture = Join-Path $PSScriptRoot 'fixtures/sample'
-$exe = (Resolve-Path (Join-Path $PSScriptRoot 'bin/artery.exe')).Path
+$exe = (Resolve-Path (Join-Path $PSScriptRoot 'bin/aorta.exe')).Path
 
 function Get-ProtectedFiles {
     # The store, any local compiler cache, and the one authorized source edit are mutable.

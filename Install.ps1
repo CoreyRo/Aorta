@@ -5,7 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$binary = Join-Path $PSScriptRoot 'bin\artery.exe'
+$binary = Join-Path $PSScriptRoot 'bin\aorta.exe'
 $skill = Join-Path $PSScriptRoot 'SKILL.md'
 foreach ($file in @($binary, $skill)) {
     if (![IO.File]::Exists($file) -or [IO.File]::GetAttributes($file) -band [IO.FileAttributes]::ReparsePoint) {
@@ -30,12 +30,12 @@ foreach ($part in @('.agents', 'skills')) {
     }
 }
 
-$target = Join-Path $parent 'artery'
+$target = Join-Path $parent 'aorta'
 if (Test-Path -LiteralPath $target) { throw "Existing skill left unchanged at $target" }
 $stage = Join-Path $parent ('.blood-stage-' + [Guid]::NewGuid().ToString('N'))
 [void](New-Item -ItemType Directory -Path $stage)
 try {
-    [IO.File]::Copy($binary, (Join-Path $stage 'artery.exe'))
+    [IO.File]::Copy($binary, (Join-Path $stage 'aorta.exe'))
     [IO.File]::Copy($skill, (Join-Path $stage 'SKILL.md'))
     [IO.Directory]::Move($stage, $target)
 } finally {

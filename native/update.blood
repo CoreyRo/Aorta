@@ -1,11 +1,10 @@
 namespace native
 
-priv const ARTERY_VERSION: str = "0.2.0"
-priv const LEGACY_SHA: str = "c179b2491f8b00d2782b6f8dabce503de72cd76a590b88aa179357dcaa654f24"
+priv const AORTA_VERSION: str = "0.3.0"
 
 priv fn default_channel() -> str needs { std.sys.Env } {
-    let channel = if ARTERY_VERSION.contains("-nightly.") { "nightly" } else { "stable" }
-    std.sys.Env.var("ARTERY_CHANNEL") ?? channel
+    let channel = if AORTA_VERSION.contains("-nightly.") { "nightly" } else { "stable" }
+    std.sys.Env.var("AORTA_CHANNEL") ?? std.sys.Env.var("ARTERY_CHANNEL") ?? channel
 }
 
 priv fn update_compatible(required: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
@@ -21,23 +20,19 @@ priv fn update_available(installed: str, release: ReleaseInfo) -> bool {
     installed.contains("-nightly.") != (release.channel == "nightly") || newer_release(release.version, installed)
 }
 
-priv fn update_install(exe: str, source: str, info: ReleaseInfo) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+priv fn update_install(exe: str, info: ReleaseInfo) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
     let version = info.version.clone()
     let digest = info.sha256.clone()
     let pending = "$exe.pending.exe"
     let fd = std.sys.Fs.open(pending, .CreateNew) ?? return "ERROR: Cannot create $pending. Check permissions or a previous interrupted update."
     if (try std.sys.Fs.close(move fd)).is_err() { return "ERROR: Cannot close $pending." }
-    let downloaded = if source.is_empty() {
-        fetch_candidate(version, pending)
-    } else {
-        (try std.sys.Fs.copy_file(source, pending)).is_ok()
-    }
+    let downloaded = fetch_candidate(version, pending)
     let result = if !downloaded {
-        "ERROR: Cannot stage Artery $version. Installation unchanged."
-    } else if !swap_regular(pending) || digest.len() != 64 || artery_sha256(pending) != digest {
+        "ERROR: Cannot stage Aorta $version. Installation unchanged."
+    } else if !swap_regular(pending) || digest.len() != 64 || aorta_sha256(pending) != digest {
         "ERROR: SHA-256 mismatch or unavailable. Installation unchanged."
     } else {
-        artery_swap(exe, pending, version)
+        aorta_swap(exe, pending, version)
     }
     if swap_regular(pending) && (try std.sys.Fs.remove(pending)).is_err() {
         return "$result Could not remove $pending."
@@ -45,31 +40,23 @@ priv fn update_install(exe: str, source: str, info: ReleaseInfo) -> str needs { 
     result
 }
 
-priv fn update_locked(exe: str, source: str, channel: str, rollback: bool, check: bool) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
-    if rollback { return artery_swap(exe, "", "") }
-    if !source.is_empty() {
-        if !std.text.ascii_lower_str(exe.replace("\\", "/")).ends_with("/artery.exe") || artery_sha256(exe) != LEGACY_SHA {
-            return "ERROR: Expected the official Artery 0.1.0 executable."
-        }
-        if !update_compatible("0.0.28") { return "ERROR: Install Blood 0.0.28 first." }
-        let local = ReleaseInfo { version: ARTERY_VERSION, blood: "0.0.28", sha256: artery_sha256(source), channel: channel.clone() }
-        return update_install(exe, source, local)
-    }
+priv fn update_locked(exe: str, channel: str, rollback: bool, check: bool) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    if rollback { return aorta_swap(exe, "", "") }
     let raw = fetch_manifest(channel, false)
     if raw.is_empty() { return "ERROR: Cannot fetch the $channel release from GitHub. Check connectivity and channel availability." }
     let .Some(release) = parse_release(raw, channel) else { return "ERROR: Invalid $channel release manifest." }
     let version = release.version.clone()
     let required = release.blood.clone()
-    if !update_compatible(required) { return "ERROR: Artery $version requires Blood $required. Check BLOOD_BIN. Installation unchanged." }
-    if !update_available(ARTERY_VERSION, release) { return "OK: Artery $ARTERY_VERSION is up to date ($channel)." }
-    if check { return "OK: Artery $version available ($channel). Installed $ARTERY_VERSION. Run artery update --channel $channel." }
-    update_install(exe, "", release)
+    if !update_compatible(required) { return "ERROR: Aorta $version requires Blood $required. Check BLOOD_BIN. Installation unchanged." }
+    if !update_available(AORTA_VERSION, release) { return "OK: Aorta $AORTA_VERSION is up to date ($channel)." }
+    if check { return "OK: Aorta $version available ($channel). Installed $AORTA_VERSION. Run aorta update --channel $channel." }
+    update_install(exe, release)
 }
 
 priv fn update_command(args: Vec<str>, running: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
-    let usage = "ERROR: Use artery update [--check] [--channel stable|nightly] or artery update --rollback."
+    let usage = "ERROR: Use aorta update [--check] [--channel stable|nightly] or aorta update --rollback."
     let rollback = args.len() == 2 && args[1] == "--rollback"
-    let bootstrap = args.len() == 3 && args[1] == "--upgrade-from-v1"
+    let bootstrap = args.len() == 3 && args[1] == "--migrate"
     let check = args.len() > 1 && args[1] == "--check"
     let first: u64 = if check { 2 } else { 1 }
     let channel = default_channel()
@@ -79,7 +66,7 @@ priv fn update_command(args: Vec<str>, running: str) -> str needs { std.sys.Fs, 
         } else if args.len() != first { return usage }
         if channel != "stable" && channel != "nightly" { return usage }
     }
-    if check { return update_locked("", "", channel, false, true) }
+    if check { return update_locked("", channel, false, true) }
     let exe = if bootstrap { args[2].clone() } else { running.clone() }
     if !swap_path(exe) || !swap_regular(exe) || !swap_path(running) || !swap_regular(running) {
         return "ERROR: Expected a local executable without hard links or linked directories."
@@ -88,31 +75,30 @@ priv fn update_command(args: Vec<str>, running: str) -> str needs { std.sys.Fs, 
     if !swap_missing(path) && !swap_regular(path) { return "ERROR: Unsafe update lock." }
     let lock = std.sys.Fs.try_lock_path(path) ?? return "ERROR: Cannot open update lock. Check install directory permissions."
     let .Some(held) = move lock else { return "ERROR: Another update is running." }
-    let source = if bootstrap { running.clone() } else { "" }
-    let result = update_locked(exe, source, channel, rollback, false)
+    let result = if bootstrap { migrate_artery(exe, running) } else { update_locked(exe, channel, rollback, false) }
     std.sys.Fs.Lock.release(move held)
     result
 }
 
 priv fn update_notice() needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
-    if std.sys.Env.var("ARTERY_NO_UPDATE_CHECK") == .Some("1") { return }
+    if (std.sys.Env.var("AORTA_NO_UPDATE_CHECK") ?? std.sys.Env.var("ARTERY_NO_UPDATE_CHECK") ?? "0") == "1" { return }
     let channel = default_channel()
     if channel != "stable" && channel != "nightly" { return }
     let root = std.sys.Env.var("LOCALAPPDATA") ?? return
     if !std.path.is_abs_in(.Windows, root) { return }
-    let dir = std.path.join_in(.Windows, root, "Artery")
+    let dir = std.path.join_in(.Windows, root, "Aorta")
     if (try std.sys.Fs.make_dir_all(dir)).is_err() { return }
     let cache = std.path.join_in(.Windows, dir, "notice-$channel.txt")
     let day = std.sys.Clock.wall().ns / 86400000000000
-    let stamp = "$ARTERY_VERSION $day"
+    let stamp = "$AORTA_VERSION $day"
     if (try std.sys.Fs.read_regular_bounded_nofollow(cache, 128)).ok() is .Some(saved) {
         if (saved.to_str() ?? "") == stamp { return }
     }
     if (try std.sys.Fs.write_atomic(cache, stamp)).is_err() { return }
     let .Some(info) = parse_release(fetch_manifest(channel, true), channel) else { return }
-    if update_available(ARTERY_VERSION, info) {
+    if update_available(AORTA_VERSION, info) {
         let version = info.version.clone()
         let required = info.blood.clone()
-        std.sys.Stdio.eprintln("Artery $version available ($channel, Blood $required). Run artery update --channel $channel.")
+        std.sys.Stdio.eprintln("Aorta $version available ($channel, Blood $required). Run aorta update --channel $channel.")
     }
 }

@@ -9,7 +9,7 @@ $rows = foreach ($series in 'opus','confirmation','paired') {
             if ($r.arm -ne $arm -or !$r.completed_pass -or !$r.judge.pass -or !$r.usage_complete -or
                 $r.judge.test.executed -ne $r.judge.test.passed -or $r.exit_code -ne 0 -or $r.timed_out) { throw "Inconsistent $series/$case-$arm" }
             $name = switch ($arm) {
-                'blood' { 'Artery' }
+                'blood' { 'Aorta' }
                 'pi' { 'Pi' }
                 'opencode' { 'OpenCode' }
                 'stock' { if ($series -eq 'opus') { 'Claude Code' } else { 'Codex' } }

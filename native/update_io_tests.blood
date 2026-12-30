@@ -1,8 +1,8 @@
 namespace native
 
 test "updater has fixed channel URLs" {
-    assert update_manifest_url("stable") == "https://github.com/CoreyRo/Artery/releases/latest/download/artery-update.json"
-    assert update_manifest_url("nightly") == "https://github.com/CoreyRo/Artery/releases/download/nightly/artery-update.json"
+    assert update_manifest_url("stable") == "https://github.com/CoreyRo/Aorta/releases/latest/download/aorta-update.json"
+    assert update_manifest_url("nightly") == "https://github.com/CoreyRo/Aorta/releases/download/nightly/aorta-update.json"
     assert update_manifest_url("../latest").is_empty()
 }
 
@@ -11,7 +11,7 @@ test "updater pins HTTPS for direct and redirected requests and disables curlrc"
     assert args[0] == "-q"
     assert args[9] == "--proto" && args[10] == "=https"
     assert args[11] == "--proto-redir" && args[12] == "=https"
-    assert args[args.len() - 1] == "ARTERY_STATUS=%{http_code}"
+    assert args[args.len() - 1] == "AORTA_STATUS=%{http_code}"
 }
 
 test "certutil parser accepts one exact digest across locales" {

@@ -60,7 +60,7 @@ priv fn swap_restore(exe: str, incoming: str, reason: str) -> str needs { std.sy
 
 // Caller holds the update lock and has verified the pending image against the release digest.
 // Never discard the previous backup until the installed image passes both probes.
-priv fn artery_swap(exe: str, candidate: str, expected: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+priv fn aorta_swap(exe: str, candidate: str, expected: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
     let rollback = candidate.is_empty()
     if rollback != expected.is_empty() || (!rollback && candidate != "$exe.pending.exe") {
         return "ERROR: invalid update candidate or version."
@@ -78,9 +78,9 @@ priv fn artery_swap(exe: str, candidate: str, expected: str) -> str needs { std.
         if !swap_regular(backup) || !swap_regular(digest) { return "ERROR: unsafe or incomplete backup." }
         let .Ok(bytes) = try std.sys.Fs.read_regular_bounded_nofollow(digest, 64) else { return "ERROR: unreadable backup digest." }
         previous = bytes.to_str() ?? ""
-        if previous.len() != 64 || previous != artery_sha256(backup) { return "ERROR: backup SHA-256 mismatch." }
+        if previous.len() != 64 || previous != aorta_sha256(backup) { return "ERROR: backup SHA-256 mismatch." }
     } else if !swap_missing(digest) { return "ERROR: orphaned backup digest." }
-    let current = artery_sha256(exe)
+    let current = aorta_sha256(exe)
     if current.len() != 64 { return "ERROR: cannot hash current executable." }
     if (try std.sys.Fs.rename(exe, staged)).is_err() { return "ERROR: cannot move running executable." }
     if (try std.sys.Fs.rename(incoming, exe)).is_err() {

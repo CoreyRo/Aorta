@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Installation](INSTALL.md) · [Benchmarks](../benchmark/README.md)
 
-Start in a trusted directory containing `package.blood` or `workspace.blood`. Pick one setup below. PowerShell environment changes apply to the current terminal. The model proposes actions. Artery owns the file editor, Blood compiler calls and completion checks.
+Start in a trusted directory containing `package.blood` or `workspace.blood`. Pick one setup below. PowerShell environment changes apply to the current terminal. The model proposes actions. Aorta owns the file editor, Blood compiler calls and completion checks.
 
 | I have… | Use |
 |---|---|
@@ -11,7 +11,7 @@ Start in a trusted directory containing `package.blood` or `workspace.blood`. Pi
 | A metered OpenAI API account | [Chat Completions](#openai-api) |
 | A local open-weight coding model | [Ollama](#ollama), [LM Studio](#lm-studio) or [llama.cpp](#llamacpp) |
 | Another inference endpoint | [Other servers](#other-servers) |
-| No model yet | `artery doctor`, `artery ask`, `artery context` and `artery finish` work locally |
+| No model yet | `aorta doctor`, `aorta ask`, `aorta context` and `aorta finish` work locally |
 
 ## OpenAI Codex
 
@@ -21,7 +21,7 @@ Install and [sign in to Codex](https://developers.openai.com/codex/auth/). The d
 codex login status
 $env:BLOOD_PROVIDER = 'codex'
 $env:BLOOD_CODEX_BIN = (Get-Command codex.exe -CommandType Application | Select-Object -First 1).Source
-artery chat
+aorta chat
 ```
 
 The default Windows path is under `%USERPROFILE%\AppData\Local\Programs\OpenAI\Codex\bin`. If a package manager installed a shell wrapper, set `BLOOD_CODEX_BIN` to the actual native executable.
@@ -34,10 +34,10 @@ Install and [authenticate Claude Code](https://code.claude.com/docs/en/authentic
 claude auth status
 $env:BLOOD_PROVIDER = 'claude'
 $env:BLOOD_CLAUDE_BIN = (Get-Command claude.exe -CommandType Application | Select-Object -First 1).Source
-artery chat
+aorta chat
 ```
 
-Check your billing route before starting. If you intend to use the signed-in account and have an API key configured, clear it **in this terminal only** with `Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue` and recheck your CLI login. Artery does not require you to copy Claude credentials. The HTTP provider below expects a different protocol from Anthropic Messages.
+Check your billing route before starting. If you intend to use the signed-in account and have an API key configured, clear it **in this terminal only** with `Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue` and recheck your CLI login. Aorta does not require you to copy Claude credentials. The HTTP provider below expects a different protocol from Anthropic Messages.
 
 ## OpenAI API
 
@@ -48,7 +48,7 @@ $env:BLOOD_PROVIDER = 'http'
 $env:BLOOD_ENDPOINT = 'https://api.openai.com/v1/chat/completions'
 $env:BLOOD_MODEL = Read-Host 'Chat Completions model ID'
 $env:BLOOD_API_KEY = Read-Host 'OpenAI API key' -MaskInput
-try { artery chat } finally { Remove-Item Env:BLOOD_API_KEY -ErrorAction SilentlyContinue }
+try { aorta chat } finally { Remove-Item Env:BLOOD_API_KEY -ErrorAction SilentlyContinue }
 ```
 
 A masked prompt hides typing. The key is still available to child processes while the command runs. Never put a real key in a prompt, source file or issue.
@@ -64,7 +64,7 @@ Remove-Item Env:BLOOD_API_KEY -ErrorAction SilentlyContinue
 $env:BLOOD_PROVIDER = 'http'
 $env:BLOOD_ENDPOINT = 'http://127.0.0.1:11434/v1/chat/completions'
 $env:BLOOD_MODEL = 'qwen2.5-coder:7b'
-artery chat
+aorta chat
 ```
 
 If the service is stopped, run `ollama serve` in a second terminal. A model download can be several gigabytes. Allow enough context for the package outline, excerpts, tool history and reply.
@@ -74,11 +74,11 @@ If the service is stopped, run `ollama serve` in a second terminal. A model down
 Download a coding model in [LM Studio](https://lmstudio.ai/docs/developer/openai-compat). In the Developer tab, load the model and start the local server on port 1234. Alternatively use the CLI to choose a downloaded model and give it an identifier.
 
 ```powershell
-lms load --identifier artery-local
+lms load --identifier aorta-local
 lms server start --bind 127.0.0.1 --port 1234
 ```
 
-List the served identifiers. Select the loaded chat model, using `artery-local` if you followed the CLI example.
+List the served identifiers. Select the loaded chat model, using `aorta-local` if you followed the CLI example.
 
 ```powershell
 (Invoke-RestMethod http://127.0.0.1:1234/v1/models).data.id
@@ -86,7 +86,7 @@ Remove-Item Env:BLOOD_API_KEY -ErrorAction SilentlyContinue
 $env:BLOOD_PROVIDER = 'http'
 $env:BLOOD_ENDPOINT = 'http://127.0.0.1:1234/v1/chat/completions'
 $env:BLOOD_MODEL = Read-Host 'Loaded model identifier'
-artery chat
+aorta chat
 ```
 
 ## llama.cpp
@@ -94,7 +94,7 @@ artery chat
 Start [llama-server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) in another terminal with a local instruction-tuned GGUF. Substitute the actual model path and choose a context length your machine and model support.
 
 ```powershell
-llama-server -m 'C:\models\coder.gguf' --alias artery-local --host 127.0.0.1 --port 8080 -c 16384
+llama-server -m 'C:\models\coder.gguf' --alias aorta-local --host 127.0.0.1 --port 8080 -c 16384
 ```
 
 In your Blood project terminal run
@@ -103,8 +103,8 @@ In your Blood project terminal run
 Remove-Item Env:BLOOD_API_KEY -ErrorAction SilentlyContinue
 $env:BLOOD_PROVIDER = 'http'
 $env:BLOOD_ENDPOINT = 'http://127.0.0.1:8080/v1/chat/completions'
-$env:BLOOD_MODEL = 'artery-local'
-artery chat
+$env:BLOOD_MODEL = 'aorta-local'
+aorta chat
 ```
 
 ## Other servers
@@ -115,10 +115,10 @@ The CLI providers were exercised on live tasks. HTTP was tested against a loopba
 
 ## Working day to day
 
-- Start with `artery chat`. Use `/map` to inspect declarations and `/ask How do I borrow a slice?` to query local guides. Give the agent a concrete behavior and edge case. Type `y` to approve a replacement. Use `/check`, `/finish` and `/exit`.
-- Use `artery write 'Fix the overflow without changing the public signature. Add a boundary test.'` for a single supervised task.
-- Use `artery auto 'Implement the pending behavior and add regression tests.'` in a disposable checkout for unattended changes. Review modified and untracked files. Auto protects existing `*_tests.blood` files through the editor. Inline tests in ordinary source files can still change.
-- Run `artery verify "test substring"` for focused feedback and `artery finish` for check, lint and the full test suite. For executable targets, also run `blood build`. Review behavior the tests do not cover.
+- Start with `aorta chat`. Use `/map` to inspect declarations and `/ask How do I borrow a slice?` to query local guides. Give the agent a concrete behavior and edge case. Type `y` to approve a replacement. Use `/check`, `/finish` and `/exit`.
+- Use `aorta write 'Fix the overflow without changing the public signature. Add a boundary test.'` for a single supervised task.
+- Use `aorta auto 'Implement the pending behavior and add regression tests.'` in a disposable checkout for unattended changes. Review modified and untracked files. Auto protects existing `*_tests.blood` files through the editor. Inline tests in ordinary source files can still change.
+- Run `aorta verify "test substring"` for focused feedback and `aorta finish` for check, lint and the full test suite. For executable targets, also run `blood build`. Review behavior the tests do not cover.
 
 ## Safety and limits
 

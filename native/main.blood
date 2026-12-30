@@ -63,12 +63,12 @@ priv fn check_package(exe: str, finish: bool, filter: str, check_only: bool = fa
 priv struct ResponseStatus { pub ok: bool }
 
 priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.os.Libc } fails { std.sys.IoError } {
-    let usage = "artery version | update [--check | --rollback] [--channel stable|nightly] | chat | write TASK | auto TASK | prepare KEYWORD | doctor | ask QUESTION | rank-batch < questions.json | reuse KEYWORD | context [QUALIFIED.NAME] | verify [FILTER] | finish"
+    let usage = "aorta version | update [--check | --rollback] [--channel stable|nightly] | chat | write TASK | auto TASK | prepare KEYWORD | doctor | ask QUESTION | rank-batch < questions.json | reuse KEYWORD | context [QUALIFIED.NAME] | verify [FILTER] | finish"
     if args.is_empty() || args[0] == "--help" { return emit(usage, 0)? }
     let cmd = args[0]
-    if (cmd == "version" || cmd == "--version" || cmd == "-V") && args.len() == 1 { return emit(ARTERY_VERSION, 0)? }
+    if (cmd == "version" || cmd == "--version" || cmd == "-V") && args.len() == 1 { return emit(AORTA_VERSION, 0)? }
     if cmd == "update" {
-        let result = update_command(args, artery_self_path())
+        let result = update_command(args, aorta_self_path())
         if result.starts_with("ERROR:") { return problem(result)? }
         return emit(result, 0)?
     }
@@ -85,9 +85,9 @@ priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std
         let topics: Vec<str> = []
         for g in load_guides(exe, version) { topics.push(g.topic.clone()) }
         if topics.is_empty() { return problem("Could not read installed guides")? }
-        let path = artery_self_path()
+        let path = aorta_self_path()
         let previous = file_exists("$path.previous.exe")
-        return emit("{\"ok\":true,\"artery\":\"$ARTERY_VERSION\",\"path\":${std.json.encode(path)},\"channel\":${std.json.encode(default_channel())},\"previous_binary\":$previous,\"executable\":${std.json.encode(exe)},\"version\":${std.json.encode(version)},\"topics\":${std.json.encode(topics)}}", 0)?
+        return emit("{\"ok\":true,\"aorta\":\"$AORTA_VERSION\",\"path\":${std.json.encode(path)},\"channel\":${std.json.encode(default_channel())},\"previous_binary\":$previous,\"executable\":${std.json.encode(exe)},\"version\":${std.json.encode(version)},\"topics\":${std.json.encode(topics)}}", 0)?
     }
     if cmd == "rank-batch" && arg.is_empty() {
         let input = std.sys.Stdio.read_all_bytes(1048576)?

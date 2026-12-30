@@ -1,0 +1,46 @@
+namespace native
+
+// Published Artery images: 0.1.0, 0.2.0, and 0.2.1-nightly.20261230.
+// The running Aorta image is also accepted for an in-place legacy self-update.
+priv fn legacy_image(hash: str, current: str) -> bool {
+    hash.len() == 64 && (hash == current ||
+        hash == "c179b2491f8b00d2782b6f8dabce503de72cd76a590b88aa179357dcaa654f24" ||
+        hash == "3522aac2155a9a309b91c938438c01ad1ea661cf5f35c1d625937a3d64b3f6c8" ||
+        hash == "5d1a2f592e718c249ec1b7c2946ed5aff0d2f3792ba189073aabecaa2673db45")
+}
+
+priv fn migrate_artery(old: str, running: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    if !std.text.ascii_lower_str(old.replace("\\", "/")).ends_with("/artery.exe") {
+        return "ERROR: Choose the absolute path of the installed artery.exe."
+    }
+    let digest = aorta_sha256(running)
+    if digest.len() != 64 || !legacy_image(aorta_sha256(old), digest) {
+        return "ERROR: Unrecognized Artery installation. Use the normal Aorta installer instead."
+    }
+    let parent = std.path.parent_in(.Windows, old) ?? return "ERROR: Missing install directory."
+    let target = std.path.join_in(.Windows, parent, "aorta.exe")
+    if !swap_missing(target) {
+        if !swap_regular(target) || aorta_sha256(target) != digest {
+            return "ERROR: Existing file left unchanged at $target."
+        }
+        if !swap_probe(target, AORTA_VERSION).is_empty() { return "ERROR: Check aorta doctor." }
+        return "OK: Aorta already installed at $target."
+    }
+    let image = std.sys.Fs.read_regular_bounded_nofollow(running, 134217728) ?? return "ERROR: Cannot read the Aorta executable."
+    let fd = std.sys.Fs.open(target, .CreateNew) ?? return "ERROR: Cannot create $target."
+    let written = try std.sys.Fs.write_all(fd, image.view_of())
+    let closed = try std.sys.Fs.close(move fd)
+    if written.is_err() || closed.is_err() || !swap_regular(target) || aorta_sha256(target) != digest || !swap_probe(target, AORTA_VERSION).is_empty() {
+        if swap_regular(target) && (try std.sys.Fs.remove(target)).is_err() {
+            return "ERROR: Migration failed. Check $target before retrying."
+        }
+        return "ERROR: Could not verify Aorta. Check Blood 0.0.28. Artery is unchanged."
+    }
+    "OK: Aorta installed at $target. Run aorta doctor. Artery is unchanged."
+}
+
+test "migration rejects unknown images and failed hashes" {
+    assert !legacy_image("", "")
+    assert !legacy_image("unknown", "unknown")
+    assert legacy_image("3522aac2155a9a309b91c938438c01ad1ea661cf5f35c1d625937a3d64b3f6c8", "")
+}

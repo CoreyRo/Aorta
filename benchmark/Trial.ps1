@@ -88,7 +88,7 @@ $codex = if ($Claude) { (Get-Command claude.exe -CommandType Application | Selec
 $compiler = if ($env:BLOOD_BIN) { (Get-Item -LiteralPath $env:BLOOD_BIN).FullName } else {
     (Get-Command blood -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 }
-$exe = if ($Arm -eq 'stock') { $codex } else { (Resolve-Path "$PSScriptRoot/../bin/artery.exe").ProviderPath }
+$exe = if ($Arm -eq 'stock') { $codex } else { (Resolve-Path "$PSScriptRoot/../bin/aorta.exe").ProviderPath }
 if ($nativeHost) { $exe = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source }
 $judgeScript = (Resolve-Path "$PSScriptRoot/Judge.ps1").ProviderPath
 $prompt = [IO.File]::ReadAllText((Join-Path $caseDir 'task.md')).TrimEnd() + @"
