@@ -1,0 +1,62 @@
+{
+  "$schema": "https://raw.githubusercontent.com/hashgraph-online/awesome-blood/main/schema/blood-resource-v1.2.0.schema.json",
+  "specVersion": "1.2.0",
+  "name": "Aorta",
+  "version": "0.3.0",
+  "kind": "cli-tool",
+  "summary": "Aorta is an AI coding harness written in Blood for Windows x64 that proposes edits using local Blood documentation, compiler diagnostics and test results.",
+  "url": "https://github.com/CoreyRo/Aorta",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CoreyRo/Aorta"
+  },
+  "documentation": "https://github.com/CoreyRo/Aorta/blob/main/docs/INSTALL.md",
+  "license": "MIT",
+  "icon": "https://raw.githubusercontent.com/CoreyRo/Aorta/main/assets/Aorta-icon.svg",
+  "blood": {
+    "minVersion": "0.0.28",
+    "maxVersion": "0.0.28",
+    "testedVersions": ["0.0.28"],
+    "notes": "Aorta requires Blood 0.0.28 and uses the documentation installed with the compiler."
+  },
+  "platforms": ["windows"],
+  "maturity": "experimental",
+  "topics": ["blood-lang", "ai-coding-agent", "coding-harness", "developer-tools", "cli", "claude-code", "openai-codex", "local-llm"],
+  "maintainers": [
+    { "github": "CoreyRo", "name": "Corey Rodems" }
+  ],
+  "packages": [
+    {
+      "path": "native",
+      "releaseTag": "v{version}",
+      "access": [
+        { "kind": "Fs", "reason": "Reads project files, writes edits and manages executable updates and rollback copies." },
+        { "kind": "Process", "reason": "Runs Blood checks and tests, provider CLIs, system curl, certutil and update health checks." },
+        { "kind": "Env", "reason": "Reads compiler paths, provider settings, credentials and update preferences." },
+        { "kind": "Stdio", "reason": "Reads tasks and approval decisions and displays proposed edits and compiler results." },
+        { "kind": "Clock", "reason": "Limits automatic update checks to once per UTC day." }
+      ]
+    }
+  ],
+  "usage": {
+    "summary": "Install Blood 0.0.28 and the Windows x64 release of Aorta. Run the local checks, choose a model provider and start a session in a trusted Blood project.",
+    "commands": [
+      { "label": "Check the installation", "command": "aorta doctor" },
+      { "label": "Search the local Blood guide", "command": "aorta ask \"How do I propagate a typed failure?\"" },
+      { "label": "Start a supervised session", "command": "aorta chat" }
+    ]
+  },
+  "safety": {
+    "notes": [
+      "Blood is pre-alpha. Review generated edits before running tests, which execute with your account permissions.",
+      "Model requests can send selected source files and diagnostics to your configured provider.",
+      "Update checks contact GitHub. Release downloads are checked against SHA-256 hashes from the same repository."
+    ]
+  },
+  "links": [
+    { "label": "Windows x64 releases", "url": "https://github.com/CoreyRo/Aorta/releases", "kind": "release" },
+    { "label": "Configure a model provider", "url": "https://github.com/CoreyRo/Aorta/blob/main/docs/MODELS.md", "kind": "documentation" },
+    { "label": "Benchmark methodology and results", "url": "https://github.com/CoreyRo/Aorta/blob/main/benchmark/README.md", "kind": "documentation" },
+    { "label": "Security policy", "url": "https://github.com/CoreyRo/Aorta/blob/main/SECURITY.md", "kind": "documentation" }
+  ]
+}
