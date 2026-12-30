@@ -1,6 +1,6 @@
 namespace native
 
-priv const ARTERY_VERSION: str = "0.2.0"
+priv const ARTERY_VERSION: str = "0.2.1-nightly.20261230"
 priv const LEGACY_SHA: str = "c179b2491f8b00d2782b6f8dabce503de72cd76a590b88aa179357dcaa654f24"
 
 priv fn default_channel() -> str needs { std.sys.Env } {
