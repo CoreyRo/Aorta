@@ -147,7 +147,7 @@ try {
     Invoke-Checked $pwsh $install
     $null = Invoke-Checked $pwsh $install 1
     $doctor = Invoke-Probe @('doctor')
-    if ($doctor.version -notmatch '^blood 0\.0\.28\s' -or !$doctor.topics.Count) { throw 'Expected Blood 0.0.28 and guide topics' }
+    if ($doctor.version -notmatch '^blood 0\.0\.29(?:\s|$)' -or !$doctor.topics.Count) { throw 'Expected Blood 0.0.29 and guide topics' }
     Write-Host $doctor.version
     if (!$SearchOnly) { Test-Package }
     if (!$SkipSearch) { Test-Search }

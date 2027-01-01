@@ -23,7 +23,7 @@ $file = Join-Path $target 'aorta.exe'
 Assert-RegularPath $file
 if ($AddToPath -and $target.Contains(';')) { throw 'Invalid PATH entry' }
 & $exe doctor
-if ($LASTEXITCODE -ne 0) { throw 'Check Blood 0.0.28 and BLOOD_BIN before installing.' }
+if ($LASTEXITCODE -ne 0) { throw 'Check Blood 0.0.29 and BLOOD_BIN before installing.' }
 [void][IO.Directory]::CreateDirectory($target)
 if (Test-Path -LiteralPath $file) {
     if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-FileHash -LiteralPath $exe).Hash -ne (Get-FileHash -LiteralPath $file).Hash) {

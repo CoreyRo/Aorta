@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Model setup](MODELS.md) · [Latest release](https://github.com/CoreyRo/Aorta/releases/latest)
 
-**Windows x64 · Blood 0.0.28 · PowerShell 7 for scripts.** For a portable setup, use the executable directly. Aorta is independent of the Blood project.
+**Windows x64 · Blood 0.0.29 · PowerShell 7 for scripts.** For a portable setup, use the executable directly. Aorta is independent of the Blood project.
 
 ## Agent install
 
@@ -10,8 +10,10 @@ Give your coding agent the [install prompt](../README.md#install-with-your-agent
 
 ## Prerequisites
 
-1. Get [Blood](https://blood-lang.org/) from the [official 0.0.28 release](https://github.com/anomalyco/blood/releases/tag/v0.0.28). Pick `blood-0.0.28-windows-x86_64.zip`, extract the full distribution and add the directory containing `blood.exe` to PATH. Keep the included guides and standard library.
-2. Check `blood --version`. Aorta expects exactly 0.0.28. For a side-by-side install, set `$env:BLOOD_BIN` to the absolute path of the pinned executable in this shell.
+Aorta 0.3.1 requires Blood 0.0.29. If you use Aorta 0.3.0, keep Blood 0.0.28 available for that executable. Before installing the new ZIP, point `BLOOD_BIN` at Blood 0.0.29 and check its version from outside any pinned project. Run `blood guide upgrading` there for instructions on migrating older projects.
+
+1. Get [Blood](https://blood-lang.org/) from the [official 0.0.29 release](https://github.com/anomalyco/blood/releases/tag/v0.0.29). Pick `blood-0.0.29-windows-x86_64.zip`, extract the full distribution and add the directory containing `blood.exe` to PATH. Keep the included guides and standard library.
+2. Check `blood --version`. Aorta expects exactly 0.0.29. For a side-by-side install, set `$env:BLOOD_BIN` to the absolute path of the pinned executable in this shell.
 3. Use [PowerShell 7](https://github.com/PowerShell/PowerShell/releases) for the commands below. A provider is only needed for chat and code writing.
 
 ## Portable ZIP

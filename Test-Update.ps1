@@ -12,11 +12,11 @@ $candidateHash = (Get-FileHash -LiteralPath $candidate).Hash.ToLowerInvariant()
 $version = & $candidate version
 if ($LASTEXITCODE -or !$version) { throw 'Build Aorta before testing the updater.' }
 $channel = if ($version.Contains('-nightly.')) { 'nightly' } else { 'stable' }
-$manifest = @{ version = $version; blood = '0.0.28'; sha256 = $candidateHash; channel = $channel }
+$manifest = @{ version = $version; blood = '0.0.29'; sha256 = $candidateHash; channel = $channel }
 $payload = $candidate
 $compiler = if ($env:BLOOD_BIN) { $env:BLOOD_BIN } else { (Get-Command blood.exe -CommandType Application).Source }
 
-function Invoke-Fixture([string[]]$Arguments, [bool]$Success = $true, [switch]$Notify) {
+function Invoke-Fixture([string[]]$Arguments, [bool]$Success = $true, [switch]$Notify, [string]$BloodBin = $compiler) {
     $start = [Diagnostics.ProcessStartInfo]::new($exe)
     $start.WorkingDirectory = $install
     $start.UseShellExecute = $false
@@ -25,7 +25,7 @@ function Invoke-Fixture([string[]]$Arguments, [bool]$Success = $true, [switch]$N
     $start.RedirectStandardError = $true
     $start.RedirectStandardInput = $true
     foreach ($arg in $Arguments) { $start.ArgumentList.Add($arg) }
-    $start.Environment['BLOOD_BIN'] = $compiler
+    $start.Environment['BLOOD_BIN'] = $BloodBin
     $start.Environment['AORTA_CHANNEL'] = $channel
     $start.Environment['AORTA_NO_UPDATE_CHECK'] = if ($Notify) { '0' } else { '1' }
     $start.Environment['LOCALAPPDATA'] = Join-Path $root 'local profile'
@@ -107,17 +107,35 @@ priv fn fetch_candidate(version: str, destination: str) -> bool needs { std.sys.
     if ($failure -notmatch 'hash|digest|sha') { throw "Unexpected hash failure. $failure" }
     Assert-Installed $previousHash '0.1.9'
     $manifest.sha256 = $candidateHash
-    $manifest.blood = '9.9.9'
-    $failure = Invoke-Fixture -Arguments 'update' -Success $false
-    if ($failure -notmatch 'blood|compatib') { throw "Unexpected compatibility failure. $failure" }
-    Assert-Installed $previousHash '0.1.9'
     $manifest.blood = '0.0.28'
+    $failure = Invoke-Fixture -Arguments 'update' -Success $false
+    if (!$failure.Contains('requires Blood 0.0.28')) { throw "Unexpected compatibility failure. $failure" }
+    Assert-Installed $previousHash '0.1.9'
+    $manifest.blood = '0.0.29'
 
     $null = Invoke-Fixture -Arguments 'update'
     Assert-Installed $candidateHash $version
     if ((Get-FileHash -LiteralPath "$exe.previous.exe").Hash -ne $previousHash -or
         [IO.File]::ReadAllText("$exe.previous.exe.sha256") -ne $previousHash) { throw 'Backup or digest differs from original executable' }
+    # A rollback with the wrong compiler must leave both images available for retry.
+    $failure = Invoke-Fixture -Arguments @('update', '--rollback') -BloodBin (Join-Path $root 'missing.exe') -Success $false
+    if (!$failure.Contains('doctor failed')) { throw "Unexpected rollback failure. $failure" }
+    Assert-Installed $candidateHash $version
     $null = Invoke-Fixture -Arguments @('update', '--rollback')
+    Assert-Installed $previousHash '0.1.9'
+    if ((Get-FileHash -LiteralPath "$exe.previous.exe").Hash -ne $candidateHash -or
+        [IO.File]::ReadAllText("$exe.previous.exe.sha256") -ne $candidateHash) { throw 'Rollback lost the candidate or its digest' }
+    $installer = Join-Path $PSScriptRoot 'Install-User.ps1'
+    $fresh = Join-Path $root 'fresh install'
+    $null = & $installer -Destination $fresh
+    $null = & $installer -Destination $fresh
+    if ((Get-FileHash -LiteralPath "$fresh/aorta.exe").Hash -ne $candidateHash) { throw 'User installer copied an unexpected executable' }
+    try {
+        $null = & $installer -Destination $install
+        throw 'Installer overwrote a different version'
+    } catch {
+        if ($_.Exception.Message -notlike 'An existing installation was left unchanged*') { throw }
+    }
     Assert-Installed $previousHash '0.1.9'
     if ($LegacyExe) {
         $legacy = Join-Path $root 'legacy'

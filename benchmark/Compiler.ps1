@@ -10,7 +10,7 @@ $compiler = if ($env:BLOOD_BIN) {
     (Get-Command blood.exe -CommandType Application | Select-Object -First 1).Source
 }
 $version = & $compiler --version
-if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^blood 0\.0\.28(?:\s|$)') {
-    throw "Expected Blood 0.0.28. Got $version from $compiler"
+if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^blood 0\.0\.29(?:\s|$)') {
+    throw "Expected Blood 0.0.29. Got $version from $compiler"
 }
 $compiler

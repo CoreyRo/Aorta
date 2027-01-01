@@ -128,8 +128,8 @@ try {
     if (!$hiddenFiles.Count) { throw 'Missing hidden test files' }
 
     $version = Invoke-Blood @('--version')
-    if ($version.code -ne 0 -or $version.output -notmatch '^blood (0\.0\.28)(?:\s|$)') {
-        throw 'Blood 0.0.28 is required'
+    if ($version.code -ne 0 -or $version.output -notmatch '^blood (0\.0\.29)(?:\s|$)') {
+        throw 'Blood 0.0.29 is required'
     }
     $result.compilerVersion = $Matches[1]
     $check = Invoke-Blood @('check', '.', '--offline', '--json')
