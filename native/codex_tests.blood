@@ -1,15 +1,15 @@
 namespace native
 
 test "Codex uses an explicit executable or the desktop install" {
-    assert codex_executable(.Some(r"\tools\codex.exe"), .None).is_empty()
-    assert codex_executable(.Some("codex.exe"), .Some(r"C:\Users\u")).is_empty()
-    assert codex_executable(.Some(r"C:\cli\codex.cmd"), .None).is_empty()
-    assert codex_executable(.Some(r"C:\custom\codex.exe"), .None) == r"C:\custom\codex.exe"
-    assert codex_executable(.None, .Some(r"C:\Users\u")).ends_with(r"OpenAI\Codex\bin\codex.exe")
+    assert codex_executable(.Windows, .Some(r"\tools\codex.exe"), .None).is_empty()
+    assert codex_executable(.Windows, .Some("codex.exe"), .Some(r"C:\Users\u")).is_empty()
+    assert codex_executable(.Windows, .Some(r"C:\cli\codex.cmd"), .None).is_empty()
+    assert codex_executable(.Windows, .Some(r"C:\custom\codex.exe"), .None) == r"C:\custom\codex.exe"
+    assert codex_executable(.Windows, .None, .Some(r"C:\Users\u")).ends_with(r"OpenAI\Codex\bin\codex.exe")
 }
 
 test "Codex sends the prompt through stdin and suppresses progress output" {
-    let cmd = codex_command(r"C:\tools\codex.exe")
+    let cmd = codex_command(.Windows, r"C:\tools\codex.exe")
     assert cmd.args[cmd.args.len() - 1] == "-"
     assert cmd.args.contains("--ephemeral") && cmd.args.contains("--ignore-user-config")
     assert cmd.args.contains("never") && cmd.args.contains("read-only")
@@ -34,4 +34,9 @@ test "Codex extracts final text and server usage from the completed event stream
     }
 }
 
-
+test "Codex resolves POSIX installs and isolates the project directory" {
+    assert codex_executable(.Posix, .None, .Some("/home/test")) == "/home/test/.local/bin/codex"
+    assert codex_executable(.Posix, .Some("bin/codex"), .None).is_empty()
+    assert codex_executable(.Posix, .Some("/opt/bin/codex"), .None) == "/opt/bin/codex"
+    assert codex_command(.Posix, "/opt/bin/codex").cwd == "/opt/bin"
+}

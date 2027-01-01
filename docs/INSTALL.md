@@ -2,9 +2,42 @@
 
 [Home](../README.md) · [Model setup](MODELS.md) · [Latest release](https://github.com/CoreyRo/Aorta/releases/latest)
 
-**Windows x64 · Blood 0.0.29 · PowerShell 7 for scripts.** For a portable setup, use the executable directly. Aorta is independent of the Blood project.
+**Blood 0.0.29 on Windows x64 or Linux x86_64.** The Windows scripts use PowerShell 7. The Linux installer uses Bash. For a portable setup, run the built executable directly. Aorta is independent of the Blood project.
 
-## Agent install
+## Linux x86_64
+
+Use the full `blood-0.0.29-linux-x86_64.tar.gz` distribution from [Blood 0.0.29](https://github.com/anomalyco/blood/releases/tag/v0.0.29). Keep its libraries and guides together. Put its `blood` executable on PATH or export `BLOOD_BIN` with the absolute path. Check `"$BLOOD_BIN" --version` if using an override, or `blood --version` for PATH discovery.
+
+Linux CI targets Ubuntu 24.04 with Clang 19 and LLD 19. Install Bash, GNU coreutils, GNU tar, gzip, grep, util-linux (`flock`) and Python 3 for packaging and installation. The CLI uses `/usr/bin/test` to check executable access. The HTTP provider also uses `/usr/bin/curl`.
+
+From a checkout containing the Linux scripts, build and install as your regular user. Set `BLOOD_CC=clang-19` if needed to select your installed compiler.
+
+```sh
+./build.sh
+./install.sh
+export PATH="$HOME/.local/bin:$PATH"
+aorta doctor
+aorta ask 'How do I propagate a typed failure?'
+```
+
+The installer puts the executable at `$HOME/.local/bin/aorta`. Add the PATH setting to your shell profile to keep it. To use the portable build, invoke the absolute path to `bin/aorta` instead. Run `aorta verify` or `aorta finish` from a directory containing `package.blood` or `workspace.blood`.
+
+### Linux archives and updates
+
+`./release.sh` packages the built executable into a new `dist/v<version>/` directory. For a full build, test and package run, use `bash test-linux.sh` from a fresh checkout. Both commands require the versioned output directory to be absent. The Linux workflow also produces these files as a CI artifact.
+
+To install a local package, obtain the archive, standalone binary and checksum file together from a trusted build. In an empty directory containing the three files, run
+
+```sh
+sha256sum --check --strict SHA256SUMS-linux.txt &&
+    tar -xzf Aorta-linux-x64.tar.gz &&
+    ./Aorta/install.sh
+"$HOME/.local/bin/aorta" doctor
+```
+
+To replace an existing installation, verify and extract the new archive, then run `./Aorta/update.sh`. The update checks the package digest and runs doctor before and after installation. To restore the previous binary, run `./Aorta/update.sh --rollback`. The installer stores the backup and its digest beside the executable as `aorta.previous` and `aorta.previous.sha256`. If an installation is interrupted, rerun the same command. It recovers the previous state before retrying. To uninstall, remove the backup and digest if present and `$HOME/.local/bin/aorta`.
+
+## Windows agent install
 
 Give your coding agent the [install prompt](../README.md#install-with-your-agent). The agent should check the prerequisites below, download the official ZIP and checksums, verify the ZIP, then install in the current user's profile. Keep existing files intact. The two local checks below complete setup without sending source to a model.
 
@@ -145,4 +178,4 @@ The updater needs a writable local directory without linked parents. It uses adj
 
 ## Remove
 
-Exit Aorta, remove its dedicated installation directory and remove that directory from your user PATH. Remove any optional project skill separately. Your Blood packages and provider logins are independent of this installation.
+On Windows, exit Aorta, remove its dedicated installation directory and remove that directory from your user PATH. Remove any optional project skill separately. Your Blood packages and provider logins are independent of this installation.

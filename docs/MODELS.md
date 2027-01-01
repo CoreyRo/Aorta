@@ -13,6 +13,21 @@ Start in a trusted directory containing `package.blood` or `workspace.blood`. Pi
 | Another inference endpoint | [Other servers](#other-servers) |
 | No model yet | `aorta doctor`, `aorta ask`, `aorta context` and `aorta finish` work locally |
 
+## Linux shell
+
+From your Blood project, use a signed-in Codex CLI with `aorta chat`, or use Claude Code with `BLOOD_PROVIDER=claude aorta chat`. Aorta checks `~/.local/bin`, `/usr/local/bin`, then `/usr/bin` for the selected CLI. To use another installation, set `BLOOD_CODEX_BIN` or `BLOOD_CLAUDE_BIN` to its absolute executable path. These child processes use your home directory and a fixed PATH of `/usr/local/bin:/usr/bin:/bin`. A launcher that needs Node must find it there.
+
+For a running local Chat Completions server, use its loaded model name and full endpoint. For example, with this model already loaded in Ollama:
+
+```sh
+unset BLOOD_API_KEY
+BLOOD_PROVIDER=http \
+    BLOOD_ENDPOINT=http://127.0.0.1:11434/v1/chat/completions \
+    BLOOD_MODEL=qwen2.5-coder:7b aorta chat
+```
+
+The Linux fixture suite exercises both CLI adapters with synthetic executables and tests the HTTP adapter against a loopback server.
+
 ## OpenAI Codex
 
 Install and [sign in to Codex](https://developers.openai.com/codex/auth/). The default transport requests `gpt-6.2-sol` at low effort through a read-only, ephemeral CLI session. Your account must have access to that model. The tested CLI was 0.177.3.
@@ -109,9 +124,9 @@ aorta chat
 
 ## Other servers
 
-Set `BLOOD_PROVIDER=http`, `BLOOD_MODEL` and the **full** `BLOOD_ENDPOINT`, including `/v1/chat/completions`. Supply `BLOOD_API_KEY` only if the server needs bearer authentication. Clear an old key before switching servers. Remote endpoints require HTTPS. HTTP is limited to loopback. Windows system curl sends a non-streaming request with `response_format: {"type":"json_object"}`. The response must contain text in `choices[0].message.content`. Some compatibility servers only support JSON schema mode or reject this field. Those configurations are incompatible with this release.
+Set `BLOOD_PROVIDER=http`, `BLOOD_MODEL` and the **full** `BLOOD_ENDPOINT`, including `/v1/chat/completions`. Supply `BLOOD_API_KEY` only if the server needs bearer authentication. Clear an old key before switching servers. Remote endpoints require HTTPS. HTTP is limited to loopback. The system curl sends a non-streaming request with `response_format: {"type":"json_object"}`. The response must contain text in `choices[0].message.content`. Some compatibility servers only support JSON schema mode or reject this field. Those configurations are incompatible with this release.
 
-The CLI providers were exercised on live tasks. HTTP was tested against a loopback fixture. The individual server recipes are configuration examples, with no performance claims for those models.
+The Windows CLI providers were exercised on live tasks. HTTP was tested against a loopback fixture. The individual server recipes are configuration examples, with no performance claims for those models.
 
 ## Working day to day
 

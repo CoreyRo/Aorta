@@ -4,7 +4,7 @@
   "name": "Aorta",
   "version": "0.3.1",
   "kind": "cli-tool",
-  "summary": "Aorta is an AI coding harness written in Blood for Windows x64 that proposes edits using local Blood documentation, compiler diagnostics and test results.",
+  "summary": "Aorta is an AI coding harness written in Blood for Windows x64 and Linux x86_64 that proposes edits using local Blood documentation, compiler diagnostics and test results.",
   "url": "https://github.com/CoreyRo/Aorta",
   "repository": {
     "type": "git",
@@ -19,7 +19,7 @@
     "testedVersions": ["0.0.29"],
     "notes": "Aorta requires Blood 0.0.29 and uses the documentation installed with the compiler."
   },
-  "platforms": ["windows"],
+  "platforms": ["windows", "linux"],
   "maturity": "experimental",
   "topics": ["blood-lang", "ai-coding-agent", "coding-harness", "developer-tools", "cli", "claude-code", "openai-codex", "local-llm"],
   "maintainers": [
@@ -39,7 +39,7 @@
     }
   ],
   "usage": {
-    "summary": "Install Blood 0.0.29 and the Windows x64 release of Aorta. Run the local checks, choose a model provider and start a session in a trusted Blood project.",
+    "summary": "Install Blood 0.0.29 and the Windows x64 release of Aorta, or build Aorta from source on Linux x86_64. Run the local checks, choose a model provider and start a session in a trusted Blood project.",
     "commands": [
       { "label": "Check the installation", "command": "aorta doctor" },
       { "label": "Search the local Blood guide", "command": "aorta ask \"How do I propagate a typed failure?\"" },
@@ -50,7 +50,7 @@
     "notes": [
       "Blood is pre-alpha. Review generated edits before running tests, which execute with your account permissions.",
       "Model requests can send selected source files and diagnostics to your configured provider.",
-      "Update checks contact GitHub. Release downloads are checked against SHA-256 hashes from the same repository."
+      "Windows update checks contact GitHub. Linux updates use locally verified archives. Release downloads are checked against SHA-256 hashes from the same repository."
     ]
   },
   "links": [

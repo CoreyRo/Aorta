@@ -46,7 +46,16 @@ files, change my model defaults, or make paid calls during installation.
 
 **Prefer to install it yourself?** [Download the Windows ZIP](https://github.com/CoreyRo/Aorta/releases/latest/download/Aorta-windows-x64.zip) · [GitHub CLI](docs/INSTALL.md#github-cli) · [PowerShell](docs/INSTALL.md#powershell) · [Build from source](docs/INSTALL.md#build-from-source) · [Install as a project skill](docs/INSTALL.md#project-skill)
 
-Aorta requires **Windows x64 and Blood 0.0.29**. Start with [the official Blood site](https://blood-lang.org/) and check `blood --version`. The portable executable needs no separate Node, Python, MCP server, or vector database.
+Aorta uses **Blood 0.0.29**. Windows x64 has a release ZIP. Linux x86_64 support is available in this source tree. With the Linux Blood distribution and its compiler dependencies installed, run the following from the repository root as your regular user.
+
+```sh
+./build.sh
+./install.sh
+"$HOME/.local/bin/aorta" doctor
+"$HOME/.local/bin/aorta" ask 'How do I propagate a typed failure?'
+```
+
+Add `$HOME/.local/bin` to your PATH to use `aorta` from a project. [Linux prerequisites, verified archives and updates](docs/INSTALL.md#linux-x86_64) · [Linux provider setup](docs/MODELS.md#linux-shell)
 
 ## Update Aorta
 
@@ -61,7 +70,7 @@ artery.exe. Check that aorta version and aorta doctor work.
 
 The migration installs `aorta.exe` alongside `artery.exe`. Use `aorta` for future sessions.
 
-**Already using Aorta?** Run `aorta update` from any directory. Aorta checks Blood compatibility and the download’s SHA-256, installs the executable, runs a health check and restores the previous build if the check fails.
+**Already using Aorta on Windows?** Run `aorta update` from any directory. Aorta checks Blood compatibility and the download’s SHA-256, installs the executable, runs a health check and restores the previous build if the check fails. On Linux, run `./update.sh` from an extracted, verified Linux package.
 
 | Command | Purpose |
 |---|---|
@@ -75,7 +84,7 @@ Stable is the default. Try `aorta update --channel nightly` for preview builds o
 
 ## Pick your model
 
-From the directory containing `package.blood` or `workspace.blood`, choose **one** of these PowerShell setups.
+From the directory containing `package.blood` or `workspace.blood`, choose one of these PowerShell setups or follow the [Linux shell examples](docs/MODELS.md#linux-shell).
 
 **OpenAI Codex** · default, uses a signed-in Codex CLI
 
@@ -177,7 +186,7 @@ The two rounds used different builds of Artery before its rename to Aorta. The e
 
 ### What runs on your machine
 
-Aorta runs the Blood compiler and your project's tests with your permissions. Depending on your provider, it starts Claude Code, Codex or Windows curl. Updates use curl, certutil and an Aorta health check. Aorta asks Blood's `std.sys.Process` service which executable is running so it updates the right copy. Use trusted projects and review edits before running tests.
+Aorta runs the Blood compiler and your project's tests with your permissions. Depending on your provider, it starts Claude Code, Codex or the system curl. Windows updates use curl and certutil. Linux updates use a local archive and sha256sum. Both installers run health checks. Use trusted projects and review edits before running tests.
 
 The [Blood scan](https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml) runs on pull requests and pushes to `main`. See [what the scanner flags and how to report a vulnerability privately](SECURITY.md).
 

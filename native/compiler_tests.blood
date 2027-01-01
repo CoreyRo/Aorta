@@ -20,3 +20,28 @@ test "compiler accepts an absolute extensionless POSIX binary" {
     assert compiler_candidate(.Posix, "/opt/blood/bin/blood")
     assert !compiler_candidate(.Posix, "./blood")
 }
+
+test "Linux compiler discovery follows executable links and rejects ordinary data" {
+    provide { std.sys.Host } {
+        let temp = std.r#test.TempDir.new()?
+        defer { std.r#test.TempDir.close(move temp) ?? () }
+        let data = temp.join("data")?
+        std.sys.write_text(data, "not executable")?
+        assert !host_executable(data)
+        assert !host_executable(temp.path())
+        let missing = temp.join("missing")?
+        assert !host_executable(missing)
+        if std.path.host_flavor() == .Posix {
+            let executable = temp.join("blood")?
+            std.sys.Fs.symlink("/bin/sh", executable)?
+            assert host_executable(executable)
+            if std.os.current_euid() != .Some(0u32) {
+                let fd = std.sys.Fs.open(data, .Read)?
+                let changed = try std.sys.set_file_mode(fd, 1)
+                std.sys.Fs.close(move fd)?
+                assert changed.is_ok()
+                assert !host_executable(data)
+            }
+        }
+    }
+}

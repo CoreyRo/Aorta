@@ -1,5 +1,34 @@
 namespace native
 
+priv fn provider_profile(flavor: std.path.PathFlavor) -> Option<str> needs { std.sys.Env } {
+    if flavor == .Windows { std.sys.Env.var("USERPROFILE") } else { std.sys.Env.var("HOME") }
+}
+
+priv fn provider_installed(flavor: std.path.PathFlavor, candidate: str, use_defaults: bool, name: str) -> str needs { std.sys.Fs, std.sys.Process } {
+    if host_executable(candidate) { return candidate.clone() }
+    if flavor != .Windows && use_defaults {
+        for dir in ["/usr/local/bin", "/usr/bin"] {
+            let path = std.path.join_in(flavor, dir, name)
+            if host_executable(path) { return path }
+        }
+    }
+    ""
+}
+
+priv fn provider_cli_env() -> Vec<str> needs { std.sys.Env } {
+    let entries: Vec<str> = ["PATH=/usr/local/bin:/usr/bin:/bin"]
+    if std.sys.Env.var("HOME") is .Some(home) && std.path.is_abs_in(.Posix, home) {
+        entries.push("HOME=$home")
+    }
+    entries
+}
+
+priv fn provider_curl(flavor: std.path.PathFlavor, root: str) -> str {
+    if flavor != .Windows { return "/usr/bin/curl" }
+    if !std.path.is_fully_qualified_win(root) { return "" }
+    std.path.join_in(.Windows, root, "System32/curl.exe")
+}
+
 priv fn provider_endpoint(raw: str) -> str {
     let parsed = std.url.parse(raw) ?? return ""
     if parsed.host.is_empty() || !parsed.userinfo.is_empty() || parsed.fragment.is_some() { return "" }
@@ -43,18 +72,18 @@ pub fn complete(prompt: str) -> str needs { std.sys.Env, std.sys.Process, std.sy
         if key.byte(i) < 33 || key.byte(i) > 126 { return "ERROR: Invalid BLOOD_API_KEY." }
     }
     let root = std.sys.Env.var("SystemRoot") ?? ""
-    if !std.path.is_fully_qualified_win(root) { return "ERROR: Missing absolute SystemRoot." }
-    let curl = std.path.join(root, "System32/curl.exe")
-    if !(std.sys.Fs.exists(curl) ?? false) { return "ERROR: Windows system curl.exe is unavailable." }
+    let flavor = std.path.host_flavor()
+    let curl = provider_curl(flavor, root)
+    if !host_executable(curl) { return "ERROR: System curl is unavailable." }
     let cmd = std.sys.command(curl)
     cmd.args = ["-q", "--silent", "--globoff", "--noproxy", "*", "--proto", "=http,https", "--connect-timeout", "10", "--max-time", "120", "--max-filesize", "4194304", "--write-out", "\n%{http_code}", "--header", "Content-Type: application/json", "--config", "-"]
-    cmd.env = .Some(["SystemRoot=$root"])
+    cmd.env = if flavor == .Windows { .Some(["SystemRoot=$root"]) } else { .Some(["PATH=/usr/bin:/bin"]) }
     cmd.timeout_ns = 125_000_000_000
     let config = "url = \"${config_value(endpoint)}\"\n"
     if !key.is_empty() { config.push("header = \"Authorization: Bearer ${config_value(key)}\"\n") }
     config.push("data-raw = \"${config_value(provider_body(model, prompt))}\"\n")
     if config.len() > 4_194_304 { return "ERROR: Model request exceeds the size limit." }
-    let child = std.sys.spawn_stdin(cmd) ?? return "ERROR: Could not start Windows system curl."
+    let child = std.sys.spawn_stdin(cmd) ?? return "ERROR: Could not start system curl."
     child.write_all(config) catch {
         std.sys.IoError { .. } => {
             std.sys.PipeChild.abort(move child)
@@ -73,5 +102,3 @@ pub fn complete(prompt: str) -> str needs { std.sys.Env, std.sys.Process, std.sy
     let content = provider_text(output[0..end].clone()) ?? "ERROR: Invalid chat completion response."
     content.clone()
 }
-
-
