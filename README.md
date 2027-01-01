@@ -78,7 +78,7 @@ The migration installs `aorta.exe` alongside `artery.exe`. Use `aorta` for futur
 | `aorta update --check` | Look for a release without installing |
 | `aorta update` | Install the latest compatible update on your channel |
 | `aorta update --rollback` | Restore the previous verified executable |
-| `aorta doctor` | Inspect Aorta, the active channel, Blood and its guides |
+| `aorta doctor [--check-skills]` | Inspect Aorta, Blood, its guides and local Blood skill copies. Use `--check-skills` to require a verifiable compiler skill and matching project copies. [Doctor results](SKILL.md#reading-the-doctor-skill-check) |
 
 Stable is the default. Try `aorta update --channel nightly` for preview builds or `aorta update --channel stable` to switch back. Chat and supervised writes check GitHub once per UTC day and only show a notice. Set `$env:AORTA_NO_UPDATE_CHECK = '1'` to turn off startup checks. [Channels, offline use and recovery](docs/INSTALL.md#updates-and-recovery)
 
