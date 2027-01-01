@@ -141,7 +141,7 @@ Only natural-language tasks in chat, write and auto call a model. They send sele
 
 | Symptom | First check |
 |---|---|
-| Doctor fails | Check `blood --version` and set `BLOOD_BIN` to an absolute Blood 0.0.29 executable. Keep its installed guides. |
+| Doctor fails | Check `blood --version` and set `BLOOD_BIN` to an absolute Blood 0.0.30 executable. Keep its installed guides. |
 | Store error | Set `BLOOD_DB` to a writable path **outside** the checkout, one per checkout. |
 | CLI fails | Confirm the signed-in account, executable path, exact model access and CLI version. `BLOOD_MODEL` affects HTTP only. |
 | HTTP 400 or malformed replies | Verify the server accepts JSON object mode and can fit the task in context. |

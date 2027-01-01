@@ -2,11 +2,11 @@
 
 [Home](../README.md) · [Model setup](MODELS.md) · [Latest release](https://github.com/CoreyRo/Aorta/releases/latest)
 
-**Blood 0.0.29 on Windows x64 or Linux x86_64.** The Windows scripts use PowerShell 7. The Linux installer uses Bash. For a portable setup, run the built executable directly. Aorta is independent of the Blood project.
+**Blood 0.0.30 on Windows x64 or Linux x86_64.** The Windows scripts use PowerShell 7. The Linux installer uses Bash. For a portable setup, run the built executable directly. Aorta is independent of the Blood project.
 
 ## Linux x86_64
 
-Use the full `blood-0.0.29-linux-x86_64.tar.gz` distribution from [Blood 0.0.29](https://github.com/anomalyco/blood/releases/tag/v0.0.29). Keep its libraries and guides together. Put its `blood` executable on PATH or export `BLOOD_BIN` with the absolute path. Check `"$BLOOD_BIN" --version` if using an override, or `blood --version` for PATH discovery.
+Use the full `blood-0.0.30-linux-x86_64.tar.gz` distribution from [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30). Keep its libraries and guides together. Put its `blood` executable on PATH or export `BLOOD_BIN` with the absolute path. Check `"$BLOOD_BIN" --version` if using an override, or `blood --version` for PATH discovery.
 
 Linux CI targets Ubuntu 24.04 with Clang 19 and LLD 19. Install Bash, GNU coreutils, GNU tar, gzip, grep, util-linux (`flock`) and Python 3 for packaging and installation. The CLI uses `/usr/bin/test` to check executable access. The HTTP provider also uses `/usr/bin/curl`.
 
@@ -35,7 +35,7 @@ sha256sum --check --strict SHA256SUMS-linux.txt &&
 "$HOME/.local/bin/aorta" doctor
 ```
 
-To replace an existing installation, verify and extract the new archive, then run `./Aorta/update.sh`. The update checks the package digest and runs doctor before and after installation. To restore the previous binary, run `./Aorta/update.sh --rollback`. The installer stores the backup and its digest beside the executable as `aorta.previous` and `aorta.previous.sha256`. If an installation is interrupted, rerun the same command. It recovers the previous state before retrying. To uninstall, remove the backup and digest if present and `$HOME/.local/bin/aorta`.
+To replace an existing installation, verify and extract the new archive, then run `./Aorta/update.sh`. The update checks the package digest and runs doctor before and after installation. To restore the previous binary, set `BLOOD_BIN` to its matching compiler (Blood 0.0.29 for Aorta 0.3.1), then run `./Aorta/update.sh --rollback`. The script verifies the saved checksum and runs the compiler check from the backup before and after replacement. The installer stores the backup and its digest beside the executable as `aorta.previous` and `aorta.previous.sha256`. If an installation is interrupted, rerun the same command. It recovers the previous state before retrying. To uninstall, remove the backup and digest if present and `$HOME/.local/bin/aorta`.
 
 ## Windows agent install
 
@@ -43,10 +43,10 @@ Give your coding agent the [install prompt](../README.md#install-with-your-agent
 
 ## Prerequisites
 
-Aorta 0.3.1 requires Blood 0.0.29. If you use Aorta 0.3.0, keep Blood 0.0.28 available for that executable. Before installing the new ZIP, point `BLOOD_BIN` at Blood 0.0.29 and check its version from outside any pinned project. Run `blood guide upgrading` there for instructions on migrating older projects.
+This source tree builds Aorta 0.3.2 with Blood 0.0.30. Keep Blood 0.0.29 for Aorta 0.3.1 and Blood 0.0.28 for Aorta 0.3.0. For Aorta 0.3.2, point `BLOOD_BIN` at Blood 0.0.30 and check its version from outside any pinned project. Run `blood guide upgrading` there for instructions on migrating older projects.
 
-1. Get [Blood](https://blood-lang.org/) from the [official 0.0.29 release](https://github.com/anomalyco/blood/releases/tag/v0.0.29). Pick `blood-0.0.29-windows-x86_64.zip`, extract the full distribution and add the directory containing `blood.exe` to PATH. Keep the included guides and standard library.
-2. Check `blood --version`. Aorta expects exactly 0.0.29. For a side-by-side install, set `$env:BLOOD_BIN` to the absolute path of the pinned executable in this shell.
+1. Get [Blood](https://blood-lang.org/) from the [official 0.0.30 release](https://github.com/anomalyco/blood/releases/tag/v0.0.30). Pick `blood-0.0.30-windows-x86_64.zip`, extract the full distribution and add the directory containing `blood.exe` to PATH. Keep the included guides and standard library.
+2. Check `blood --version`. Aorta 0.3.2 expects exactly 0.0.30. If the latest ZIP still contains 0.3.1, use its matching compiler or [build from source](#build-from-source) for 0.0.30. For a side-by-side install, set `$env:BLOOD_BIN` to the absolute path of the pinned executable in this shell.
 3. Use [PowerShell 7](https://github.com/PowerShell/PowerShell/releases) for the commands below. A provider is only needed for chat and code writing.
 
 ## Portable ZIP

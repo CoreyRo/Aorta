@@ -34,7 +34,7 @@ priv fn migrate_artery(old: str, running: str) -> str needs { std.sys.Fs, std.sy
         if swap_regular(target) && (try std.sys.Fs.remove(target)).is_err() {
             return "ERROR: Migration failed. Check $target before retrying."
         }
-        return "ERROR: Could not verify Aorta. Check Blood 0.0.29. Artery is unchanged."
+        return "ERROR: Could not verify Aorta. Check Blood 0.0.30. Artery is unchanged."
     }
     "OK: Aorta installed at $target. Run aorta doctor. Artery is unchanged."
 }

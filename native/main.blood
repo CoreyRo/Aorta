@@ -105,8 +105,8 @@ priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std
     if exe.is_empty() { return problem("Set BLOOD_BIN to an absolute Blood compiler path")? }
     let probe = run(exe, ["-V"])
     let version = probe.stdout.trim()
-    if probe.status != 0 || !(version == "blood 0.0.29" || version.starts_with("blood 0.0.29 ")) {
-        return problem("Expected Blood 0.0.29 at $exe. Got $version ${probe.stderr}")?
+    if probe.status != 0 || !(version == "blood 0.0.30" || version.starts_with("blood 0.0.30 ")) {
+        return problem("Expected Blood 0.0.30 at $exe. Got $version ${probe.stderr}")?
     }
     if cmd == "doctor" && arg.is_empty() {
         let topics: Vec<str> = []

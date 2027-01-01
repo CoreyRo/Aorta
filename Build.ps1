@@ -15,8 +15,8 @@ if ($compiler) {
 }
 
 $version = & $compiler --version
-if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^blood 0\.0\.29(?:\s|$)') {
-    throw "Expected Blood 0.0.29. Got $version from $compiler"
+if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^blood 0\.0\.30(?:\s|$)') {
+    throw "Expected Blood 0.0.30. Got $version from $compiler"
 }
 
 $Database = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Database)

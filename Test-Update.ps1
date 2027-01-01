@@ -12,7 +12,7 @@ $candidateHash = (Get-FileHash -LiteralPath $candidate).Hash.ToLowerInvariant()
 $version = & $candidate version
 if ($LASTEXITCODE -or !$version) { throw 'Build Aorta before testing the updater.' }
 $channel = if ($version.Contains('-nightly.')) { 'nightly' } else { 'stable' }
-$manifest = @{ version = $version; blood = '0.0.29'; sha256 = $candidateHash; channel = $channel }
+$manifest = @{ version = $version; blood = '0.0.30'; sha256 = $candidateHash; channel = $channel }
 $payload = $candidate
 $compiler = if ($env:BLOOD_BIN) { $env:BLOOD_BIN } else { (Get-Command blood.exe -CommandType Application).Source }
 
@@ -107,11 +107,11 @@ priv fn fetch_candidate(version: str, destination: str) -> bool needs { std.sys.
     if ($failure -notmatch 'hash|digest|sha') { throw "Unexpected hash failure. $failure" }
     Assert-Installed $previousHash '0.1.9'
     $manifest.sha256 = $candidateHash
-    $manifest.blood = '0.0.28'
-    $failure = Invoke-Fixture -Arguments 'update' -Success $false
-    if (!$failure.Contains('requires Blood 0.0.28')) { throw "Unexpected compatibility failure. $failure" }
-    Assert-Installed $previousHash '0.1.9'
     $manifest.blood = '0.0.29'
+    $failure = Invoke-Fixture -Arguments 'update' -Success $false
+    if (!$failure.Contains('requires Blood 0.0.29')) { throw "Unexpected compatibility failure. $failure" }
+    Assert-Installed $previousHash '0.1.9'
+    $manifest.blood = '0.0.30'
 
     $null = Invoke-Fixture -Arguments 'update'
     Assert-Installed $candidateHash $version
