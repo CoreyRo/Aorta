@@ -1,0 +1,48 @@
+name: Verify Aorta on Linux
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BLOOD_CC: clang-19
+      BLOOD_CPU: x86-64
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Install compiler dependencies and verified Blood 0.0.29
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-19 lld-19
+          cd "$RUNNER_TEMP"
+          curl --disable --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' \
+            https://github.com/anomalyco/blood/releases/download/v0.0.29/blood-0.0.29-linux-x86_64.tar.gz -o blood.tar.gz
+          echo '9b79537d6096747979ea1d63d92a14aacd4a041ab8e1b4c6e8e74329ab421083  blood.tar.gz' | sha256sum --check --strict
+          mkdir blood
+          tar -xzf blood.tar.gz -C blood
+          echo "BLOOD_BIN=$RUNNER_TEMP/blood/blood" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+
+      - name: Test, build, package and check the installed CLI with offline fixtures
+        run: bash test-linux.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Aorta-linux-x64
+          path: |
+            dist/v*/Aorta-linux-x64.tar.gz
+            dist/v*/aorta-linux-x64
+            dist/v*/SHA256SUMS-linux.txt
+          if-no-files-found: error
