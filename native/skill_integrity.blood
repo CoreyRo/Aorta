@@ -1,0 +1,159 @@
+namespace native
+
+@derive(std.Json)
+priv struct ProjectSkillCheck {
+    path: str, status: str = "matched", files_checked: u64 = 0, differences: Vec<str> = []
+}
+
+@derive(std.Json)
+priv struct BloodSkillCheck {
+    status: str = "no_project_copy", compiler_skill: str, version: str = "", project_root: str
+    copies: Vec<ProjectSkillCheck> = [], remediation: str = ""
+}
+
+priv fn skill_project_root(start: str, flavor: std.path.PathFlavor) -> str needs { std.sys.Fs } {
+    let dir = start.clone()
+    let nearest = ""
+    loop {
+        if file_exists(std.path.join_in(flavor, dir, "workspace.blood")) { return dir }
+        if nearest.is_empty() && file_exists(std.path.join_in(flavor, dir, "package.blood")) { nearest = dir.clone() }
+        if std.sys.Fs.exists(std.path.join_in(flavor, dir, ".git")) ?? false { return dir }
+        let next = std.path.parent_in(flavor, dir) ?? ""
+        if next.is_empty() || next == dir { return if nearest.is_empty() { start.clone() } else { nearest } }
+        dir = move next
+    }
+}
+
+priv fn skill_bundle_layout(exe: str, flavor: std.path.PathFlavor) -> str {
+    let bin = std.path.parent_in(flavor, exe) ?? ""
+    if flavor == .Windows {
+        let root = std.path.parent_in(flavor, bin) ?? ""
+        return std.path.join_in(flavor, root, "share\\blood\\skill")
+    }
+    // The POSIX archive ships blood next to share/. Its installed bin/blood
+    // launcher resolves to that executable in the selected toolchain.
+    std.path.join_in(flavor, bin, "share/skill")
+}
+
+priv fn skill_bundle_path(exe: str) -> str needs { std.sys.Fs } {
+    skill_bundle_layout(std.sys.Fs.resolve(exe) ?? exe.clone(), std.path.host_flavor())
+}
+
+// Text checkouts can use CRLF even when the released skill uses LF.
+priv fn skill_text(path: str) -> Option<str> needs { std.sys.Fs } {
+    let .Ok(bytes) = try std.sys.Fs.read_regular_bounded_nofollow(path, 4194304) else { return .None }
+    let .Ok(text) = try bytes.to_str() else { return .None }
+    .Some(text.replace("\r\n", "\n"))
+}
+
+priv fn skill_named(text: str, name: str) -> bool {
+    if !text.starts_with("---\n") { return false }
+    let .Ok(end) = try text.find_from("\n---\n", 4) else { return false }
+    let fields = text[4..end].clone()
+    for line in fields.split("\n") { if line.trim() == "name: $name" { return true } }
+    false
+}
+
+// 0 = absent, 1 = present, 2 = unreadable or linked. Walk components before
+// opening any file under the optional project copy.
+priv fn skill_location(root: str, rel: str, directory: bool) -> u64 needs { std.sys.Fs } {
+    let parts = rel.split("/")
+    let path = root.clone()
+    for i in 0..parts.len() {
+        path = std.path.join(path, parts[i])
+        let st = std.sys.Fs.lstat(path) catch { e => return if e.kind is .NotFound { 0 } else { 2 } }
+        if i+1 < parts.len() || directory {
+            if !(st.kind is .Dir) { return 2 }
+        } else if !(st.kind is .File) { return 2 }
+    }
+    1
+}
+
+priv fn skill_collect(dir: str, relative: str, mut files: Vec<str>, depth: u64) -> bool needs { std.sys.Fs } {
+    if depth > 8 || skill_location(dir, relative, true) != 1 { return false }
+    let .Ok(entries) = try std.sys.Fs.list(std.path.join(dir, relative)) else { return false }
+    if entries.len() > 256 { return false }
+    for entry in entries {
+        let name = "$relative/${entry.name}"
+        if entry.kind is .Dir {
+            if !skill_collect(dir, name, mut files, depth+1) { return false }
+        } else {
+            if !(entry.kind is .File) || files.len() >= 256 { return false }
+            files.push(move name)
+        }
+    }
+    true
+}
+
+// The compiler pin defines which release files a complete reference must
+// contain. Keep this inventory in sync with the official toolchain archive.
+priv fn skill_release_files() -> Vec<str> {
+    let files: Vec<str> = ["SKILL.md", ".version", "std.sig", "pkg.sig", "examples/cli/main.blood"]
+    for name in ["errors", "language", "packages", "traps"] { files.push("references/$name.md") }
+    for name in ["byte_keys", "bytes", "concurrency", "defer", "filter", "hello", "idioms", "ints",
+        "io", "kqueue_server", "memfs", "par_bytes_tests", "smoke", "top3", "tour"] { files.push("examples/$name.blood") }
+    files
+}
+
+priv fn skill_fingerprint(text: str) -> str {
+    std.enc.hex_str(std.hash.blake3(text))
+}
+
+priv fn skill_reference(bundle: str) -> Option<Map<str, str>> needs { std.sys.Fs } {
+    let files: Vec<str> = ["SKILL.md", ".version", "std.sig", "pkg.sig"]
+    if !skill_collect(bundle, "references", mut files, 0) || !skill_collect(bundle, "examples", mut files, 0) { return .None }
+    for required in skill_release_files() { if !files.contains(required) { return .None } }
+    let fingerprints = Map.new<str, str>()
+    for file in files {
+        let .Some(text) = skill_text(std.path.join(bundle, file)) else { return .None }
+        if text.is_empty() { return .None }
+        let _ = fingerprints.insert(file.clone(), skill_fingerprint(text))
+    }
+    .Some(move fingerprints)
+}
+
+priv fn skill_compare(mut copy: ProjectSkillCheck, reference: Map<str, str>) needs { std.sys.Fs } {
+    for file in reference.keys_view() {
+        let state = skill_location(copy.path, file, false)
+        // Source copies can omit the release-generated metadata and indexes.
+        if state == 0 && (file == ".version" || file == "std.sig" || file == "pkg.sig") { continue }
+        copy.files_checked += 1
+        if state == 1 && skill_text(std.path.join(copy.path, file)) is .Some(actual) &&
+            reference.lookup(file) == .Some(skill_fingerprint(actual)) { continue }
+        copy.status = "drift"
+        copy.differences.push(file.clone())
+    }
+}
+
+priv fn doctor_blood_skill(bundle: str, project: str, expected: str) -> BloodSkillCheck needs { std.sys.Fs } {
+    let check = BloodSkillCheck { compiler_skill: bundle.clone(), project_root: project.clone() }
+    for rel in [".agents/skills/blood", ".claude/skills/blood", ".codex/skills/blood", ".github/skills/blood", "skills/blood"] {
+        let location = skill_location(project, rel, true)
+        if location == 0 { continue }
+        check.copies.push(ProjectSkillCheck { path: std.path.join(project, rel), status: if location == 1 { "unchecked" } else { "unreadable" } })
+    }
+    if skill_text(std.path.join(project, "SKILL.md")) is .Some(root) && skill_named(root, "blood") {
+        check.copies.push(ProjectSkillCheck { path: project.clone(), status: "unchecked" })
+    }
+    check.version = (skill_text(std.path.join(bundle, ".version")) ?? "").trim()
+    let entry = skill_text(std.path.join(bundle, "SKILL.md")) ?? ""
+    let baseline: Option<Map<str, str>> = if check.version == expected && skill_named(entry, "blood") { skill_reference(bundle) } else { .None }
+    let .Some(reference) = baseline else {
+        check.status = "compiler_skill_unavailable"
+        check.remediation = "Install the complete Blood $expected distribution for the selected executable and rerun aorta doctor."
+        return check
+    }
+    if check.copies.is_empty() { return check }
+    check.status = "matched"
+    for copy in mut check.copies {
+        if copy.status == "unchecked" {
+            copy.status = "matched"
+            skill_compare(mut copy, reference)
+        }
+        if copy.status != "matched" {
+            check.status = "project_skill_drift"
+            check.remediation = "Review the listed project skill paths against the compiler_skill directory, refresh the affected files and rerun aorta doctor."
+        }
+    }
+    check
+}
