@@ -4,7 +4,7 @@ priv fn provider_profile(flavor: std.path.PathFlavor) -> Option<str> needs { std
     if flavor == .Windows { std.sys.Env.var("USERPROFILE") } else { std.sys.Env.var("HOME") }
 }
 
-priv fn provider_installed(flavor: std.path.PathFlavor, candidate: str, use_defaults: bool, name: str) -> str needs { std.sys.Fs } {
+priv fn provider_installed(flavor: std.path.PathFlavor, candidate: str, use_defaults: bool, name: str) -> str needs { std.sys.Fs, std.sys.Process } {
     if host_executable(candidate) { return candidate.clone() }
     if flavor != .Windows && use_defaults {
         for dir in ["/usr/local/bin", "/usr/bin"] {

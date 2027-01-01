@@ -35,6 +35,13 @@ test "Linux compiler discovery follows executable links and rejects ordinary dat
             let executable = temp.join("blood")?
             std.sys.Fs.symlink("/bin/sh", executable)?
             assert host_executable(executable)
+            if std.os.current_euid() != .Some(0u32) {
+                let fd = std.sys.Fs.open(data, .Read)?
+                let changed = try std.sys.set_file_mode(fd, 1)
+                std.sys.Fs.close(move fd)?
+                assert changed.is_ok()
+                assert !host_executable(data)
+            }
         }
     }
 }

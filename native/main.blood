@@ -12,7 +12,7 @@ priv fn compiler_candidate(flavor: std.path.PathFlavor, path: str) -> bool {
     std.path.is_abs_in(flavor, path)
 }
 
-priv fn compiler_path() -> str needs { std.sys.Fs, std.sys.Env } {
+priv fn compiler_path() -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
     let flavor = std.path.host_flavor()
     if std.sys.Env.var("BLOOD_BIN") is .Some(bin) {
         if host_executable(bin) { return bin.clone() }
@@ -29,12 +29,19 @@ priv fn compiler_path() -> str needs { std.sys.Fs, std.sys.Env } {
 
 // Compiler and provider launchers may be symlinks on Linux (including npm bin links).
 // Project source and the updater have separate no-follow checks.
-priv fn host_executable(path: str) -> bool needs { std.sys.Fs } {
+priv fn host_executable(path: str) -> bool needs { std.sys.Fs, std.sys.Process } {
     let flavor = std.path.host_flavor()
     if !compiler_candidate(flavor, path) { return false }
     if flavor == .Windows { return file_exists(path) }
     let .Ok(info) = try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) else { return false }
-    info.kind == .File && (info.mode.to_u32() & 73) != 0
+    if info.kind != .File { return false }
+    // Ask the kernel about this user's access, including ACLs and mount flags.
+    let cmd = std.sys.command("/usr/bin/test")
+    cmd.args = ["-x", path.clone()]
+    cmd.env = .Some([])
+    cmd.timeout_ns = 5_000_000_000
+    let result = std.sys.run_bytes(cmd, 256) ?? return false
+    !result.timed_out && result.status is .Code { code: 0 }
 }
 
 priv fn emit(body: str, code: u8) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
