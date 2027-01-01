@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/hashgraph-online/awesome-blood/main/schema/blood-resource-v1.2.0.schema.json",
   "specVersion": "1.2.0",
   "name": "Aorta",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "kind": "cli-tool",
   "summary": "Aorta is an AI coding harness written in Blood for Windows x64 that proposes edits using local Blood documentation, compiler diagnostics and test results.",
   "url": "https://github.com/CoreyRo/Aorta",
@@ -14,10 +14,10 @@
   "license": "MIT",
   "icon": "https://raw.githubusercontent.com/CoreyRo/Aorta/main/assets/Aorta-icon.svg",
   "blood": {
-    "minVersion": "0.0.28",
-    "maxVersion": "0.0.28",
-    "testedVersions": ["0.0.28"],
-    "notes": "Aorta requires Blood 0.0.28 and uses the documentation installed with the compiler."
+    "minVersion": "0.0.29",
+    "maxVersion": "0.0.29",
+    "testedVersions": ["0.0.29"],
+    "notes": "Aorta requires Blood 0.0.29 and uses the documentation installed with the compiler."
   },
   "platforms": ["windows"],
   "maturity": "experimental",
@@ -39,7 +39,7 @@
     }
   ],
   "usage": {
-    "summary": "Install Blood 0.0.28 and the Windows x64 release of Aorta. Run the local checks, choose a model provider and start a session in a trusted Blood project.",
+    "summary": "Install Blood 0.0.29 and the Windows x64 release of Aorta. Run the local checks, choose a model provider and start a session in a trusted Blood project.",
     "commands": [
       { "label": "Check the installation", "command": "aorta doctor" },
       { "label": "Search the local Blood guide", "command": "aorta ask \"How do I propagate a typed failure?\"" },

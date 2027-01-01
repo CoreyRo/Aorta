@@ -9,10 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://blood-lang.org/"><img alt="Blood 0.0.28" src="https://img.shields.io/badge/Blood-0.0.28-ff6156?style=flat-square"></a>
+  <a href="https://blood-lang.org/"><img alt="Blood 0.0.29" src="https://img.shields.io/badge/Blood-0.0.29-ff6156?style=flat-square"></a>
   <a href="https://github.com/anomalyco/blood"><img src="https://img.shields.io/badge/Canonical-anomalyco%2Fblood-dc1f3a" alt="Canonical Blood repository"></a>
   <a href="https://github.com/CoreyRo/Aorta/releases/latest"><img alt="Download for Windows x64" src="https://img.shields.io/badge/Windows-x64-22252c?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-22252c?style=flat-square"></a>
+  <a href="docs/blood-scan.md"><img alt="Blood Scanner 0.19.0 · 97/100 (A) · local source scan" src="https://img.shields.io/badge/Blood%20Scanner%200.19.0-97%2F100%20(A)-238636?style=flat-square"></a>
   <a href="https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml"><img alt="Blood scan" src="https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml/badge.svg?branch=main"></a>
   <a href="benchmark/README.md"><img alt="Opus benchmark 11 of 11 tests" src="https://img.shields.io/badge/Opus_benchmark-11%2F11-238264?style=flat-square"></a>
 </p>
@@ -36,7 +37,7 @@ Copy this into the coding agent you already use. It can set up Aorta without see
 
 ```text
 Install Aorta from https://github.com/CoreyRo/Aorta on this Windows x64
-machine. Follow docs/INSTALL.md. Check for Blood 0.0.28 and PowerShell 7.
+machine. Follow docs/INSTALL.md. Check for Blood 0.0.29 and PowerShell 7.
 Use the latest official ZIP, verify its SHA-256, and install for my user.
 Run aorta doctor and a local guide lookup. Show me how to start aorta
 chat in my project with my existing model provider. Don't send project
@@ -45,7 +46,7 @@ files, change my model defaults, or make paid calls during installation.
 
 **Prefer to install it yourself?** [Download the Windows ZIP](https://github.com/CoreyRo/Aorta/releases/latest/download/Aorta-windows-x64.zip) · [GitHub CLI](docs/INSTALL.md#github-cli) · [PowerShell](docs/INSTALL.md#powershell) · [Build from source](docs/INSTALL.md#build-from-source) · [Install as a project skill](docs/INSTALL.md#project-skill)
 
-Aorta requires **Windows x64 and Blood 0.0.28**. Start with [the official Blood site](https://blood-lang.org/) and check `blood --version`. The portable executable needs no separate Node, Python, MCP server, or vector database.
+Aorta requires **Windows x64 and Blood 0.0.29**. Start with [the official Blood site](https://blood-lang.org/) and check `blood --version`. The portable executable needs no separate Node, Python, MCP server, or vector database.
 
 ## Update Aorta
 
