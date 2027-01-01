@@ -13,7 +13,7 @@
   <a href="https://github.com/anomalyco/blood"><img src="https://img.shields.io/badge/Canonical-anomalyco%2Fblood-dc1f3a" alt="Canonical Blood repository"></a>
   <a href="https://github.com/CoreyRo/Aorta/releases/latest"><img alt="Download for Windows x64" src="https://img.shields.io/badge/Windows-x64-22252c?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-22252c?style=flat-square"></a>
-  <a href="docs/blood-scan.md"><img alt="Blood Scanner 0.20.2 · 97/100 (A) · local source scan" src="https://img.shields.io/badge/Blood%20Scanner%200.20.2-97%2F100%20(A)-238636?style=flat-square"></a>
+  <a href="docs/blood-scan.md"><img alt="Blood Scanner 0.20.2 · 95/100 (A) · local source scan" src="https://img.shields.io/badge/Blood%20Scanner%200.20.2-95%2F100%20(A)-238636?style=flat-square"></a>
   <a href="https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml"><img alt="Blood scan" src="https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml/badge.svg?branch=main"></a>
   <a href="benchmark/README.md"><img alt="Opus benchmark 11 of 11 tests" src="https://img.shields.io/badge/Opus_benchmark-11%2F11-238264?style=flat-square"></a>
 </p>
@@ -74,11 +74,12 @@ The migration installs `aorta.exe` alongside `artery.exe`. Use `aorta` for futur
 
 | Command | Purpose |
 |---|---|
+| [`aorta compare --from VERSION --to VERSION`](docs/COMPARE.md) | Compare diagnostics from two installed Blood compilers offline |
 | `aorta version` | Print the installed version |
 | `aorta update --check` | Look for a release without installing |
 | `aorta update` | Install the latest compatible update on your channel |
 | `aorta update --rollback` | Restore the previous verified executable |
-| `aorta doctor` | Inspect Aorta, the active channel, Blood and its guides |
+| `aorta doctor [--check-skills]` | Inspect Aorta, Blood, its guides and local Blood skill copies. Use `--check-skills` to require a verifiable compiler skill and matching project copies. [Doctor results](SKILL.md#reading-the-doctor-skill-check) |
 
 Stable is the default. Try `aorta update --channel nightly` for preview builds or `aorta update --channel stable` to switch back. Chat and supervised writes check GitHub once per UTC day and only show a notice. Set `$env:AORTA_NO_UPDATE_CHECK = '1'` to turn off startup checks. [Channels, offline use and recovery](docs/INSTALL.md#updates-and-recovery)
 

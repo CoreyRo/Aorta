@@ -90,10 +90,11 @@ priv struct ResponseStatus { pub ok: bool }
 
 priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
     let updates = if std.path.host_flavor() == .Windows { "update [--check | --rollback] [--channel stable|nightly] | " } else { "" }
-    let usage = "aorta version | ${updates}chat | write TASK | auto TASK | prepare KEYWORD | doctor | ask QUESTION | rank-batch < questions.json | reuse KEYWORD | context [QUALIFIED.NAME] | verify [FILTER] | finish"
+    let usage = "aorta version | ${updates}chat | write TASK | auto TASK | compare --from VERSION --to VERSION [--from-bin PATH --to-bin PATH] | prepare KEYWORD | doctor [--check-skills] | ask QUESTION | rank-batch < questions.json | reuse KEYWORD | context [QUALIFIED.NAME] | verify [FILTER] | finish"
     if args.is_empty() || args[0] == "--help" { return emit(usage, 0)? }
     let cmd = args[0]
     if (cmd == "version" || cmd == "--version" || cmd == "-V") && args.len() == 1 { return emit(AORTA_VERSION, 0)? }
+    if cmd == "compare" { return compare_command(args)? }
     if cmd == "update" {
         let result = update_command(args, aorta_self_path())
         if result.starts_with("ERROR:") { return problem(result)? }
@@ -108,13 +109,16 @@ priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std
     if probe.status != 0 || !(version == "blood 0.0.30" || version.starts_with("blood 0.0.30 ")) {
         return problem("Expected Blood 0.0.30 at $exe. Got $version ${probe.stderr}")?
     }
-    if cmd == "doctor" && arg.is_empty() {
+    if cmd == "doctor" && (arg.is_empty() || arg == "--check-skills") {
         let topics: Vec<str> = []
         for g in load_guides(exe, version) { topics.push(g.topic.clone()) }
         if topics.is_empty() { return problem("Could not read installed guides")? }
         let path = aorta_self_path()
         let previous = if std.path.host_flavor() == .Windows { file_exists("$path.previous.exe") } else { file_exists("$path.previous") }
-        return emit("{\"ok\":true,\"aorta\":\"$AORTA_VERSION\",\"path\":${std.json.encode(path)},\"channel\":${std.json.encode(default_channel())},\"previous_binary\":$previous,\"executable\":${std.json.encode(exe)},\"version\":${std.json.encode(version)},\"topics\":${std.json.encode(topics)}}", 0)?
+        let project = skill_project_root(std.sys.Fs.resolve(".") ?? ".", std.path.host_flavor())
+        let skill = doctor_blood_skill(skill_bundle_path(exe), project, version.split(" ")[1])
+        let healthy = arg.is_empty() || skill.status == "matched" || skill.status == "no_project_copy"
+        return emit("{\"ok\":$healthy,\"blood_skill\":${std.json.encode(skill)},\"aorta\":\"$AORTA_VERSION\",\"path\":${std.json.encode(path)},\"channel\":${std.json.encode(default_channel())},\"previous_binary\":$previous,\"executable\":${std.json.encode(exe)},\"version\":${std.json.encode(version)},\"topics\":${std.json.encode(topics)}}", if healthy { 0 } else { 2 })?
     }
     if cmd == "rank-batch" && arg.is_empty() {
         let input = std.sys.Stdio.read_all_bytes(1048576)?
