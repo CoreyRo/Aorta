@@ -90,10 +90,11 @@ priv struct ResponseStatus { pub ok: bool }
 
 priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
     let updates = if std.path.host_flavor() == .Windows { "update [--check | --rollback] [--channel stable|nightly] | " } else { "" }
-    let usage = "aorta version | ${updates}chat | write TASK | auto TASK | prepare KEYWORD | doctor | ask QUESTION | rank-batch < questions.json | reuse KEYWORD | context [QUALIFIED.NAME] | verify [FILTER] | finish"
+    let usage = "aorta version | ${updates}chat | write TASK | auto TASK | compare --from VERSION --to VERSION [--from-bin PATH --to-bin PATH] | prepare KEYWORD | doctor | ask QUESTION | rank-batch < questions.json | reuse KEYWORD | context [QUALIFIED.NAME] | verify [FILTER] | finish"
     if args.is_empty() || args[0] == "--help" { return emit(usage, 0)? }
     let cmd = args[0]
     if (cmd == "version" || cmd == "--version" || cmd == "-V") && args.len() == 1 { return emit(AORTA_VERSION, 0)? }
+    if cmd == "compare" { return compare_command(args)? }
     if cmd == "update" {
         let result = update_command(args, aorta_self_path())
         if result.starts_with("ERROR:") { return problem(result)? }

@@ -1,0 +1,175 @@
+namespace native
+
+priv struct CompareOptions {
+    pub from_version: str = "", pub to_version: str = "",
+    pub from_bin: str = "", pub to_bin: str = ""
+}
+
+priv fn compare_options(args: Vec<str>) -> Option<CompareOptions> {
+    let options = CompareOptions {}
+    let i: u64 = 1
+    while i + 1 < args.len() {
+        let flag = args[i]
+        let value = args[i + 1]
+        if value.is_empty() || value.starts_with("--") { return .None }
+        if flag == "--from" && options.from_version.is_empty() { options.from_version = value.clone() }
+        else if flag == "--to" && options.to_version.is_empty() { options.to_version = value.clone() }
+        else if flag == "--from-bin" && options.from_bin.is_empty() { options.from_bin = value.clone() }
+        else if flag == "--to-bin" && options.to_bin.is_empty() { options.to_bin = value.clone() }
+        else { return .None }
+        i += 2
+    }
+    if i != args.len() || release_parts(options.from_version).is_none() || release_parts(options.to_version).is_none() { return .None }
+    .Some(move options)
+}
+
+priv fn compare_path_key(path: str) -> str {
+    if std.path.host_flavor() == .Windows { return std.text.ascii_lower_str(path.replace("\\", "/")) }
+    path.clone()
+}
+
+@derive(Copy)
+priv struct CopyBudget { pub bytes: u64 = 0, pub entries: u64 = 0 }
+
+priv fn compare_copy(src: str, left: str, right: str, mut budget: CopyBudget, depth: u64)
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    if depth > 64 { fail std.sys.io(.Invalid, "snapshot exceeds 64 directories deep") }
+    std.sys.Fs.create_dir(left)?
+    std.sys.Fs.create_dir(right)?
+    for entry in std.sys.Fs.list(src)? {
+        let name = entry.name
+        let key = compare_path_key(name)
+        if key == ".git" || key == ".blood" { continue }
+        budget.entries += 1
+        if budget.entries > 16384 { fail std.sys.io(.Invalid, "snapshot exceeds 16384 entries") }
+        let file = "$src/$name"
+        let info = std.sys.Fs.lstat(file)?
+        if info.kind == .Dir {
+            compare_copy(file, "$left/$name", "$right/$name", mut budget, depth + 1)?
+        } else if info.kind == .File {
+            if info.len > 32 * 1024 * 1024 || budget.bytes + info.len > 256 * 1024 * 1024 {
+                fail std.sys.io(.Invalid, "snapshot size limit at $file")
+            }
+            let bytes = std.sys.Fs.read_regular_bounded_nofollow(file, info.len)?
+            if std.sys.Fs.lstat(file)? != info { fail std.sys.io(.Invalid, "file changed during snapshot: $file") }
+            let payload = std.bytes.Bytes.into_vec(move bytes)
+            budget.bytes += payload.len()
+            std.sys.Fs.write("$left/$name", payload)?
+            std.sys.Fs.write("$right/$name", payload)?
+        } else { fail std.sys.io(.Invalid, "linked or special project input: $file") }
+    }
+}
+
+priv fn compare_run(exe: str, args: Vec<str>, cwd: str, state: str) -> Output needs { std.sys.Process, std.sys.Env } {
+    let cmd = std.sys.command(exe)
+    cmd.args = args.clone()
+    cmd.cwd = cwd.clone()
+    cmd.timeout_ns = 180_000_000_000
+    let env: Vec<str> = ["BLOOD_TOOLCHAIN=local", "BLOOD_TOOLCHAIN_AUTO=0", "BLOOD_DB=$state/db",
+        "BLOOD_HOME=$state/home", "BLOOD_PKG_CACHE=$state/packages", "BLOOD_CACHE_DIR=$state/cache", "HOME=$state", "LOCALAPPDATA=$state",
+        "USERPROFILE=$state", "TMP=$state", "TEMP=$state", "TMPDIR=$state"]
+    if std.sys.Env.var("SystemRoot") is .Some(root) { env.push("SystemRoot=$root") }
+    cmd.env = .Some(move env)
+    run_command(cmd)
+}
+
+@derive(std.Json)
+priv struct CompareSide {
+    pub version: str, pub status: i32, pub ok: bool = false, pub diagnostics: Vec<str> = [], pub error: str = ""
+}
+
+priv struct CompareCompiler { pub exe: str, pub version: str }
+
+priv fn compare_side(compiler: CompareCompiler, cwd: str, state: str) -> CompareSide needs { std.sys.Process, std.sys.Env } {
+    let version = compiler.version
+    let probe = compare_run(compiler.exe, ["-V"], state, state)
+    let side = CompareSide { version: version.clone(), status: probe.status }
+    let actual = probe.stdout.trim()
+    if probe.status != 0 || !(actual == "blood $version" || actual.starts_with("blood $version ")) {
+        side.error = "compiler version probe failed or mismatched: $actual ${probe.stderr}"
+        return side
+    }
+    let check = compare_run(compiler.exe, ["check", "--offline", "--frozen", "--all-errors", "--json"], cwd, state)
+    compare_check_report(version, check, cwd)
+}
+
+priv fn compare_check_report(version: str, check: Output, cwd: str) -> CompareSide {
+    let side = CompareSide { version: version.clone(), status: check.status }
+    let .Ok(doc) = try std.json.Doc.parse(check.stdout) else {
+        side.error = "invalid compiler output: ${check.stderr}"
+        return side
+    }
+    let root = doc.root()
+    let .Some(items) = root.get("diagnostics") else { side.error = check.stdout.clone(); return side }
+    let ok = bool_field(root, "ok", true)
+    if !items.is_array() || string_field(root, "stage") != "check" ||
+        !(ok && check.status == 0 || bool_field(root, "ok", false) && check.status == 1 && items.len() > 0) {
+        side.error = "inconsistent check report or exit code"
+        return side
+    }
+    let iter = items.elems()
+    while iter.next(items) is .Some(item) {
+        let raw = item.as_str() ?? item.encode()
+        side.diagnostics.push(raw.replace(cwd.replace("/", "\\"), ".").replace(cwd.replace("\\", "/"), "."))
+    }
+    side.ok = ok
+    side
+}
+
+// Preserve the multiplicity of repeated diagnostics.
+priv fn compare_difference(source: Vec<str>, other: Vec<str>) -> Vec<str> {
+    let counts: Map<str, u64> = Map.new()
+    for diagnostic in other { counts.insert(diagnostic.clone(), (counts.lookup(diagnostic) ?? 0) + 1) }
+    let remaining: Vec<str> = []
+    for diagnostic in source {
+        let count = counts.lookup(diagnostic) ?? 0
+        if count == 0 { remaining.push(diagnostic.clone()) }
+        else { counts.insert(diagnostic.clone(), count - 1) }
+    }
+    remaining
+}
+
+priv fn compare_command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+    let .Some(options) = compare_options(args) else { return problem("compare --from VERSION --to VERSION [--from-bin PATH --to-bin PATH]")? }
+    let left = if options.from_bin.is_empty() { std.sys.Env.var("AORTA_COMPARE_FROM_BIN") ?? "" } else { options.from_bin.clone() }
+    let right = if options.to_bin.is_empty() { std.sys.Env.var("AORTA_COMPARE_TO_BIN") ?? "" } else { options.to_bin.clone() }
+    if !host_executable(left) || !host_executable(right) { return problem("supply both absolute executable paths with --from-bin and --to-bin or AORTA_COMPARE_FROM_BIN and AORTA_COMPARE_TO_BIN")? }
+    if !file_exists("package.blood") && !file_exists("workspace.blood") { return problem("run compare in a Blood project root")? }
+    let project = std.sys.Fs.resolve(".")?
+    let scratch_root = std.r#test.tmp_root()?
+    let key = compare_path_key(project)
+    let scratch_key = compare_path_key(std.sys.Fs.resolve(scratch_root)?)
+    if scratch_key == key || scratch_key.starts_with("$key/") || key.ends_with("/") { return problem("choose a temp directory outside the project")? }
+    let temp = std.r#test.TempDir.new_in(scratch_root, "aorta-compare")?
+    defer std.r#test.TempDir.close_quiet(move temp)
+    let a = temp.join("from")?
+    let b = temp.join("to")?
+    let sa = temp.join("from-state")?
+    let sb = temp.join("to-state")?
+    std.sys.Fs.create_dir(sa)?
+    std.sys.Fs.create_dir(sb)?
+    let budget = CopyBudget {}
+    compare_copy(project, a, b, mut budget, 0) catch {
+        std.sys.IoError { kind, path } => return problem("cannot snapshot project ($kind): $path")?
+    }
+    if std.sys.Env.var("AORTA_COMPARE_PKG_CACHE") is .Some(cache) {
+        if !std.path.is_abs_in(std.path.host_flavor(), cache) { return problem("AORTA_COMPARE_PKG_CACHE must be an absolute directory")? }
+        let cache_root = std.sys.Fs.resolve(cache) ?? return problem("package cache directory unavailable")?
+        let ck = compare_path_key(cache_root)
+        if ck == scratch_key || scratch_key.starts_with("$ck/") || ck.ends_with("/") {
+            return problem("choose a temp directory outside the seed package cache")?
+        }
+        let cache_budget = CopyBudget {}
+        compare_copy(cache_root, "$sa/packages", "$sb/packages", mut cache_budget, 0) catch {
+            std.sys.IoError { kind, path } => return problem("cannot snapshot offline package cache ($kind): $path")?
+        }
+    }
+    let from = compare_side(CompareCompiler { exe: left.clone(), version: options.from_version.clone() }, a, sa)
+    let to = compare_side(CompareCompiler { exe: right.clone(), version: options.to_version.clone() }, b, sb)
+    let sides = "\"from\":${std.json.encode(from)},\"to\":${std.json.encode(to)}"
+    if !from.error.is_empty() || !to.error.is_empty() { return emit("{\"ok\":false,$sides}", 2)? }
+    let added = compare_difference(to.diagnostics, from.diagnostics)
+    let removed = compare_difference(from.diagnostics, to.diagnostics)
+    let changed = from.ok != to.ok || !added.is_empty() || !removed.is_empty()
+    emit("{\"ok\":true,\"changed\":$changed,$sides,\"added\":${std.json.encode(added)},\"removed\":${std.json.encode(removed)}}", if changed { 1 } else { 0 })?
+}

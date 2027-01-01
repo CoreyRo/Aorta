@@ -74,6 +74,7 @@ The migration installs `aorta.exe` alongside `artery.exe`. Use `aorta` for futur
 
 | Command | Purpose |
 |---|---|
+| [`aorta compare --from VERSION --to VERSION`](docs/COMPARE.md) | Compare diagnostics from two installed Blood compilers offline |
 | `aorta version` | Print the installed version |
 | `aorta update --check` | Look for a release without installing |
 | `aorta update` | Install the latest compatible update on your channel |
