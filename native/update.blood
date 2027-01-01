@@ -54,6 +54,9 @@ priv fn update_locked(exe: str, channel: str, rollback: bool, check: bool) -> st
 }
 
 priv fn update_command(args: Vec<str>, running: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    if std.path.host_flavor() != .Windows {
+        return "ERROR: For Linux updates, run ./update.sh from the verified Aorta Linux release archive. Use ./update.sh --rollback to restore the previous binary."
+    }
     let usage = "ERROR: Use aorta update [--check] [--channel stable|nightly] or aorta update --rollback."
     let rollback = args.len() == 2 && args[1] == "--rollback"
     let bootstrap = args.len() == 3 && args[1] == "--migrate"
@@ -81,6 +84,7 @@ priv fn update_command(args: Vec<str>, running: str) -> str needs { std.sys.Fs, 
 }
 
 priv fn update_notice() needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio } {
+    if std.path.host_flavor() != .Windows { return }
     if (std.sys.Env.var("AORTA_NO_UPDATE_CHECK") ?? std.sys.Env.var("ARTERY_NO_UPDATE_CHECK") ?? "0") == "1" { return }
     let channel = default_channel()
     if channel != "stable" && channel != "nightly" { return }
