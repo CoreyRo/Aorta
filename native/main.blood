@@ -89,7 +89,8 @@ priv fn check_package(exe: str, finish: bool, filter: str, check_only: bool = fa
 priv struct ResponseStatus { pub ok: bool }
 
 priv fn dispatch(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
-    let usage = "aorta version | update [--check | --rollback] [--channel stable|nightly] | chat | write TASK | auto TASK | prepare KEYWORD | doctor | ask QUESTION | rank-batch < questions.json | reuse KEYWORD | context [QUALIFIED.NAME] | verify [FILTER] | finish"
+    let updates = if std.path.host_flavor() == .Windows { "update [--check | --rollback] [--channel stable|nightly] | " } else { "" }
+    let usage = "aorta version | ${updates}chat | write TASK | auto TASK | prepare KEYWORD | doctor | ask QUESTION | rank-batch < questions.json | reuse KEYWORD | context [QUALIFIED.NAME] | verify [FILTER] | finish"
     if args.is_empty() || args[0] == "--help" { return emit(usage, 0)? }
     let cmd = args[0]
     if (cmd == "version" || cmd == "--version" || cmd == "-V") && args.len() == 1 { return emit(AORTA_VERSION, 0)? }
