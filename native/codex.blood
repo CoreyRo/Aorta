@@ -1,15 +1,16 @@
 namespace native
 
-priv fn codex_executable(override_path: Option<str>, profile: Option<str>) -> str {
+priv fn codex_executable(flavor: std.path.PathFlavor, override_path: Option<str>, profile: Option<str>) -> str {
     let path = if override_path is .Some(p) { p.clone() } else {
         let .Some(p) = profile else { return "" }
-        std.path.join_in(.Windows, p, r"AppData\Local\Programs\OpenAI\Codex\bin\codex.exe")
+        let relative = if flavor == .Windows { r"AppData\Local\Programs\OpenAI\Codex\bin\codex.exe" } else { ".local/bin/codex" }
+        std.path.join_in(flavor, p, relative)
     }
-    if !std.path.is_fully_qualified_win(path) || !std.text.ascii_lower_str(path).ends_with(".exe") { return "" }
+    if !compiler_candidate(flavor, path) { return "" }
     path
 }
 
-priv fn codex_command(exe: str) -> std.sys.Command {
+priv fn codex_command(flavor: std.path.PathFlavor, exe: str) -> std.sys.Command {
     let cmd = std.sys.command(exe)
     cmd.args = [
         "--no-daemon", "--ask-for-approval", "never", "exec", "--ephemeral", "--json",
@@ -20,7 +21,7 @@ priv fn codex_command(exe: str) -> std.sys.Command {
         "--disable", "shell_tool", "--disable", "multi_agent", "--color", "never", "-"
     ]
     // Keep the calling project's files and instructions out of the CLI's working directory.
-    cmd.cwd = std.path.parent_in(.Windows, exe) ?? ""
+    cmd.cwd = std.path.parent_in(flavor, exe) ?? ""
     cmd.timeout_ns = 180_000_000_000
     cmd.stderr = .Null
     cmd
@@ -63,12 +64,14 @@ priv fn codex_reply(result: std.sys.Output) -> str needs { std.sys.Stdio } {
 }
 
 pub fn codex_complete(prompt: str) -> str needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio } {
-    let exe = codex_executable(std.sys.Env.var("BLOOD_CODEX_BIN"), std.sys.Env.var("USERPROFILE"))
-    let .Ok(info) = try std.sys.Fs.lstat(exe) else {
-        return "ERROR: Cannot find Codex. Set BLOOD_CODEX_BIN to an absolute path to codex.exe."
-    }
-    if exe.is_empty() || info.kind != .File { return "ERROR: Codex requires an absolute executable file path." }
-    let child = std.sys.spawn_stdin(codex_command(exe)) catch {
+    let flavor = std.path.host_flavor()
+    let override_path = std.sys.Env.var("BLOOD_CODEX_BIN")
+    let candidate = codex_executable(flavor, override_path, provider_profile(flavor))
+    let exe = provider_installed(flavor, candidate, override_path.is_none(), "codex")
+    if exe.is_empty() { return "ERROR: Cannot find Codex. Set BLOOD_CODEX_BIN to an absolute executable file path." }
+    let cmd = codex_command(flavor, exe)
+    if flavor != .Windows { cmd.env = .Some(provider_cli_env()) }
+    let child = std.sys.spawn_stdin(cmd) catch {
         std.sys.IoError { kind, .. } => return "ERROR: Cannot launch Codex ($kind)."
     }
     if (try child.write_all(std.bytes.of_str(prompt))).is_err() {
@@ -80,5 +83,3 @@ pub fn codex_complete(prompt: str) -> str needs { std.sys.Env, std.sys.Process, 
     }
     codex_reply(result)
 }
-
-

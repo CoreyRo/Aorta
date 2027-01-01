@@ -1,14 +1,14 @@
 namespace native
 
 test "Claude uses the configured absolute executable or the local installation" {
-    assert claude_executable(.Some(r"\tools\claude.exe"), .None).is_empty()
-    assert claude_executable(.Some("claude.exe"), .None).is_empty()
-    assert claude_executable(.Some(r"C:\tools\claude.cmd"), .None).is_empty()
-    assert claude_executable(.None, .Some(r"C:\Users\u")) == r"C:\Users\u\.local\bin\claude.exe"
+    assert claude_executable(.Windows, .Some(r"\tools\claude.exe"), .None).is_empty()
+    assert claude_executable(.Windows, .Some("claude.exe"), .None).is_empty()
+    assert claude_executable(.Windows, .Some(r"C:\tools\claude.cmd"), .None).is_empty()
+    assert claude_executable(.Windows, .None, .Some(r"C:\Users\u")) == r"C:\Users\u\.local\bin\claude.exe"
 }
 
 test "Claude receives fixed arguments including empty tools and settings" {
-    let cmd = claude_command(r"C:\tools\claude.exe")
+    let cmd = claude_command(.Windows, r"C:\tools\claude.exe")
     let args: Vec<str> = ["-p", "--model", "claude-opus-5-6", "--effort", "low", "--output-format", "json",
         "--no-session-persistence", "--tools", "", "--strict-mcp-config", "--setting-sources", ""]
     assert cmd.args == args
@@ -28,4 +28,11 @@ test "Claude emits only model usage and rejects a different canonical model" {
         assert claude_reply(out).starts_with("ERROR:")
         assert (std.sys.Stdio.Capture.stderr_text() ?? "") == "BLOOD_CLAUDE $usage\n"
     }
+}
+
+test "Claude resolves POSIX installs and isolates the project directory" {
+    assert claude_executable(.Posix, .None, .Some("/home/test")) == "/home/test/.local/bin/claude"
+    assert claude_executable(.Posix, .Some("bin/claude"), .None).is_empty()
+    assert claude_executable(.Posix, .Some("/opt/bin/claude"), .None) == "/opt/bin/claude"
+    assert claude_command(.Posix, "/opt/bin/claude").cwd == "/opt/bin"
 }

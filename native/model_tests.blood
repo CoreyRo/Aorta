@@ -16,3 +16,9 @@ test "provider builds a JSON mode request and reads assistant text" {
     assert (root.field("messages")?.index(0)?.field("content")?.as_str()?) == "line\n\"two\""
     assert (provider_text("{\"choices\":[{\"message\":{\"content\":\"answer\"}}]}")?) == "answer"
 }
+
+test "curl uses a platform system path independently of PATH" {
+    assert provider_curl(.Posix, "fake") == "/usr/bin/curl"
+    assert provider_curl(.Windows, "relative").is_empty()
+    assert provider_curl(.Windows, r"C:\Windows") == std.path.join_in(.Windows, r"C:\Windows", "System32/curl.exe")
+}
