@@ -19,7 +19,7 @@ Use the project rules and the installed Blood skill if available. Run from the r
 
 ## Reading the doctor skill check
 
-Read `blood_skill` in the JSON returned by `aorta doctor`. The reference is the skill distributed with the selected Blood compiler. Aorta checks the workspace or repository root (or the nearest standalone package) for a Blood skill under `.agents/skills/blood`, `.claude/skills/blood`, `.codex/skills/blood`, `.github/skills/blood` or `skills/blood`. A root `SKILL.md` declaring `name: blood` also counts. Aorta’s own `name: aorta` harness skill is independent.
+Read `blood_skill` in the JSON returned by `aorta doctor`. The reference is the skill distributed with the selected Blood compiler. Doctor requires all files in the pinned release inventory to be readable and nonempty, including both generated signature indexes. Aorta checks the workspace or repository root (or the nearest standalone package) for a Blood skill under `.agents/skills/blood`, `.claude/skills/blood`, `.codex/skills/blood`, `.github/skills/blood` or `skills/blood`. A root `SKILL.md` declaring `name: blood` also counts. Aorta’s own `name: aorta` harness skill is independent.
 
 | Status | Meaning and action |
 | --- | --- |

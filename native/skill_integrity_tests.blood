@@ -3,6 +3,7 @@ namespace native
 priv fn skill_fixture(dir: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all("$dir/references")?
     std.sys.Fs.make_dir_all("$dir/examples/cli")?
+    for file in skill_release_files() { std.sys.write_text("$dir/$file", "fixture\n")? }
     std.sys.write_text("$dir/.version", "0.0.30\n")?
     std.sys.write_text("$dir/SKILL.md", "---\nname: blood\n---\nUse Blood.\n")?
     std.sys.write_text("$dir/references/language.md", "Language\n")?
@@ -35,7 +36,7 @@ test "skill integrity checks multiple copies including nested files without muta
         std.sys.write_text("/work/.agents/skills/blood/SKILL.md", "---\r\nname: blood\r\n---\r\nUse Blood.\r\n")?
         let ok = doctor_blood_skill("/compiler", "/work", "0.0.30")
         assert ok.status == "matched" && ok.copies.len() == 2
-        assert ok.copies[0].files_checked == 4
+        assert ok.copies[0].files_checked == 24
         std.sys.write_text("/work/.claude/skills/blood/examples/cli/main.blood", "changed")?
         let drift = doctor_blood_skill("/compiler", "/work", "0.0.30")
         assert drift.status == "project_skill_drift" && drift.copies[0].status == "matched"
@@ -80,5 +81,23 @@ test "skill integrity reports a damaged compiler reference separately from malfo
         assert damaged.status == "compiler_skill_unavailable" && !damaged.remediation.is_empty()
         let missing = doctor_blood_skill("/absent", "/project", "0.0.30")
         assert missing.status == "compiler_skill_unavailable" && missing.copies[0].status == "unchecked"
+    }
+}
+
+test "skill integrity rejects partial reference inventory before reporting any match" {
+    provide { std.sys.MemFs } {
+        skill_fixture("/compiler")?
+        skill_fixture("/work/.agents/skills/blood")?
+        std.sys.Fs.remove("/compiler/references/packages.md")?
+        assert doctor_blood_skill("/compiler", "/without-copy", "0.0.30").status == "compiler_skill_unavailable"
+        assert doctor_blood_skill("/compiler", "/work", "0.0.30").status == "compiler_skill_unavailable"
+        std.sys.write_text("/compiler/references/packages.md", "fixture\n")?
+        std.sys.Fs.remove("/compiler/std.sig")?
+        assert doctor_blood_skill("/compiler", "/work", "0.0.30").status == "compiler_skill_unavailable"
+        std.sys.write_text("/compiler/std.sig", "fixture\n")?
+        std.sys.Fs.remove("/work/.agents/skills/blood/std.sig")?
+        std.sys.Fs.remove("/work/.agents/skills/blood/pkg.sig")?
+        std.sys.Fs.remove("/work/.agents/skills/blood/.version")?
+        assert doctor_blood_skill("/compiler", "/work", "0.0.30").status == "matched"
     }
 }

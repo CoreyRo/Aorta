@@ -85,18 +85,44 @@ priv fn skill_collect(dir: str, relative: str, mut files: Vec<str>, depth: u64) 
     true
 }
 
-priv fn skill_compare(bundle: str, mut copy: ProjectSkillCheck, files: Vec<str>) -> bool needs { std.sys.Fs } {
+// The compiler pin defines which release files a complete reference must
+// contain. Keep this inventory in sync with the official toolchain archive.
+priv fn skill_release_files() -> Vec<str> {
+    let files: Vec<str> = ["SKILL.md", ".version", "std.sig", "pkg.sig", "examples/cli/main.blood"]
+    for name in ["errors", "language", "packages", "traps"] { files.push("references/$name.md") }
+    for name in ["byte_keys", "bytes", "concurrency", "defer", "filter", "hello", "idioms", "ints",
+        "io", "kqueue_server", "memfs", "par_bytes_tests", "smoke", "top3", "tour"] { files.push("examples/$name.blood") }
+    files
+}
+
+priv fn skill_fingerprint(text: str) -> str {
+    std.enc.hex_str(std.hash.blake3(text))
+}
+
+priv fn skill_reference(bundle: str) -> Option<Map<str, str>> needs { std.sys.Fs } {
+    let files: Vec<str> = ["SKILL.md", ".version", "std.sig", "pkg.sig"]
+    if !skill_collect(bundle, "references", mut files, 0) || !skill_collect(bundle, "examples", mut files, 0) { return .None }
+    for required in skill_release_files() { if !files.contains(required) { return .None } }
+    let fingerprints = Map.new<str, str>()
     for file in files {
+        let .Some(text) = skill_text(std.path.join(bundle, file)) else { return .None }
+        if text.is_empty() { return .None }
+        let _ = fingerprints.insert(file.clone(), skill_fingerprint(text))
+    }
+    .Some(move fingerprints)
+}
+
+priv fn skill_compare(mut copy: ProjectSkillCheck, reference: Map<str, str>) needs { std.sys.Fs } {
+    for file in reference.keys_view() {
         let state = skill_location(copy.path, file, false)
         // Source copies can omit the release-generated metadata and indexes.
         if state == 0 && (file == ".version" || file == "std.sig" || file == "pkg.sig") { continue }
-        let .Some(expected) = skill_text(std.path.join(bundle, file)) else { return false }
         copy.files_checked += 1
-        if state == 1 && skill_text(std.path.join(copy.path, file)) is .Some(actual) && actual == expected { continue }
+        if state == 1 && skill_text(std.path.join(copy.path, file)) is .Some(actual) &&
+            reference.lookup(file) == .Some(skill_fingerprint(actual)) { continue }
         copy.status = "drift"
         copy.differences.push(file.clone())
     }
-    true
 }
 
 priv fn doctor_blood_skill(bundle: str, project: str, expected: str) -> BloodSkillCheck needs { std.sys.Fs } {
@@ -111,9 +137,8 @@ priv fn doctor_blood_skill(bundle: str, project: str, expected: str) -> BloodSki
     }
     check.version = (skill_text(std.path.join(bundle, ".version")) ?? "").trim()
     let entry = skill_text(std.path.join(bundle, "SKILL.md")) ?? ""
-    let files: Vec<str> = ["SKILL.md", ".version", "std.sig", "pkg.sig"]
-    if check.version != expected || !skill_named(entry, "blood") ||
-        !skill_collect(bundle, "references", mut files, 0) || !skill_collect(bundle, "examples", mut files, 0) {
+    let baseline: Option<Map<str, str>> = if check.version == expected && skill_named(entry, "blood") { skill_reference(bundle) } else { .None }
+    let .Some(reference) = baseline else {
         check.status = "compiler_skill_unavailable"
         check.remediation = "Install the complete Blood $expected distribution for the selected executable and rerun aorta doctor."
         return check
@@ -123,12 +148,7 @@ priv fn doctor_blood_skill(bundle: str, project: str, expected: str) -> BloodSki
     for copy in mut check.copies {
         if copy.status == "unchecked" {
             copy.status = "matched"
-            if !skill_compare(bundle, mut copy, files) {
-                copy.status = "unchecked"
-                check.status = "compiler_skill_unavailable"
-                check.remediation = "Restore the compiler skill from the complete Blood $expected distribution and rerun aorta doctor."
-                return check
-            }
+            skill_compare(mut copy, reference)
         }
         if copy.status != "matched" {
             check.status = "project_skill_drift"
