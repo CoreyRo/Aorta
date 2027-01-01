@@ -35,7 +35,7 @@ sha256sum --check --strict SHA256SUMS-linux.txt &&
 "$HOME/.local/bin/aorta" doctor
 ```
 
-To replace an existing installation, verify and extract the new archive, then run `./Aorta/update.sh`. The update checks the package digest and runs doctor before and after installation. To restore the previous binary, run `./Aorta/update.sh --rollback`. The installer stores the backup and its digest beside the executable as `aorta.previous` and `aorta.previous.sha256`. If an installation is interrupted, rerun the same command. It recovers the previous state before retrying. To uninstall, remove the backup and digest if present and `$HOME/.local/bin/aorta`.
+To replace an existing installation, verify and extract the new archive, then run `./Aorta/update.sh`. The update checks the package digest and runs doctor before and after installation. To restore the previous binary, set `BLOOD_BIN` to its matching compiler (Blood 0.0.29 for Aorta 0.3.1), then run `./Aorta/update.sh --rollback`. The script verifies the saved checksum and runs the compiler check from the backup before and after replacement. The installer stores the backup and its digest beside the executable as `aorta.previous` and `aorta.previous.sha256`. If an installation is interrupted, rerun the same command. It recovers the previous state before retrying. To uninstall, remove the backup and digest if present and `$HOME/.local/bin/aorta`.
 
 ## Windows agent install
 

@@ -18,7 +18,7 @@ probe() {
     version=$(timeout 15 "$1" version) || return 1
     [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-nightly\.[0-9]{8})?$ ]] || return 1
     timeout 60 "$1" doctor | python3 -I -c '
-import json, sys
+import json, re, sys
 try:
     report = json.load(sys.stdin)
 except ValueError:
@@ -26,9 +26,12 @@ except ValueError:
 if not isinstance(report, dict) or report.get("ok") is not True:
     sys.exit(1)
 version = report.get("version")
-sys.exit(0 if isinstance(version, str) and
-         (version == "blood 0.0.30" or version.startswith("blood 0.0.30 ")) else 1)
-'
+if not isinstance(version, str) or not re.fullmatch(r"blood [0-9]+\.[0-9]+\.[0-9]+(?: [^\r\n]+)?", version):
+    sys.exit(1)
+# The digest-checked backup enforces its own compiler pin in doctor.
+if sys.argv[1] != "rollback" and version.split()[1] != "0.0.30":
+    sys.exit(1)
+' "$mode"
 }
 
 case "${1:-}" in
@@ -130,7 +133,7 @@ else
         exit 0
     fi
 fi
-probe "$stage/aorta" || die 'Candidate health check failed. Check Blood 0.0.30 and BLOOD_BIN.'
+probe "$stage/aorta" || die 'Candidate health check failed. Set BLOOD_BIN to the compiler required by the candidate.'
 mkdir "$stage/snapshot"
 for file in "$target" "$backup" "$backup.sha256"; do
     if [[ -e $file ]]; then
