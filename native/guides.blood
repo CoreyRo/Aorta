@@ -42,10 +42,10 @@ priv fn guide_topics(output: Output) -> Vec<GuideTopic> {
     list.topics
 }
 
-// The Windows 0.0.28 release serves its registered Markdown cards from this directory.
+// The Windows 0.0.29 release serves its registered Markdown cards from this directory.
 // Other builds, toolchains, and the generated overview/std cards use the compiler.
 priv fn bundled_guide_dir(exe: str, version: str) -> str needs { std.sys.Env } {
-    if version != "blood 0.0.28 (#905363dd, store vintage #b6a0044a)" || std.path.host_flavor() != .Windows {
+    if version != "blood 0.0.29 (#1d5852f2, store vintage #0a10e4f8)" || std.path.host_flavor() != .Windows {
         return ""
     }
     for key in ["BLOOD_TOOLCHAIN", "BLOOD_TOOLCHAIN_ACTIVE", "BLOOD_TOOLCHAIN_AUTO"] {

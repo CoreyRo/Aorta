@@ -1,6 +1,6 @@
 namespace native
 
-priv const AORTA_VERSION: str = "0.3.0"
+priv const AORTA_VERSION: str = "0.3.1"
 
 priv fn default_channel() -> str needs { std.sys.Env } {
     let channel = if AORTA_VERSION.contains("-nightly.") { "nightly" } else { "stable" }
