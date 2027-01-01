@@ -13,6 +13,7 @@
   <a href="https://github.com/anomalyco/blood"><img src="https://img.shields.io/badge/Canonical-anomalyco%2Fblood-dc1f3a" alt="Canonical Blood repository"></a>
   <a href="https://github.com/CoreyRo/Aorta/releases/latest"><img alt="Download for Windows x64" src="https://img.shields.io/badge/Windows-x64-22252c?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-22252c?style=flat-square"></a>
+  <a href="docs/blood-scan.md"><img alt="Blood Scanner 0.19.0 · 97/100 (A) · local source scan" src="https://img.shields.io/badge/Blood%20Scanner%200.19.0-97%2F100%20(A)-238636?style=flat-square"></a>
   <a href="https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml"><img alt="Blood scan" src="https://github.com/CoreyRo/Aorta/actions/workflows/blood-scan.yml/badge.svg?branch=main"></a>
   <a href="benchmark/README.md"><img alt="Opus benchmark 11 of 11 tests" src="https://img.shields.io/badge/Opus_benchmark-11%2F11-238264?style=flat-square"></a>
 </p>
