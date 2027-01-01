@@ -10,6 +10,11 @@ pub fn run(exe: str, args: Vec<str>, timeout_seconds: u64 = 180) -> Output needs
     let cmd = std.sys.command(exe)
     cmd.args = args.clone()
     cmd.timeout_ns = timeout_seconds * 1_000_000_000
+    run_command(cmd)
+}
+
+priv fn run_command(cmd: std.sys.Command) -> Output needs { std.sys.Process } {
+    let exe = cmd.program
     let result = std.sys.run_bytes(cmd, 16 * 1024 * 1024) catch {
         std.sys.IoError { kind, path } => return Output { status: 1, stdout: "", stderr: "cannot run $exe ($kind): $path" }
     }

@@ -1,0 +1,49 @@
+namespace native
+
+test "compare rejects ambiguous options and accepts explicit releases" {
+    let .Some(opts) = compare_options(["compare", "--to", "0.0.30", "--from", "0.0.29", "--to-bin", "/local/blood"]) else { assert false; return }
+    assert opts.from_version == "0.0.29" && opts.to_bin == "/local/blood" && opts.from_bin.is_empty()
+    assert compare_options(["compare", "--from", "0.0.29"]).is_none()
+    assert compare_options(["compare", "--to", "latest", "--from", "0.0.29"]).is_none()
+    assert compare_options(["compare", "--to", "0.0.30", "--to", "0.0.30", "--from", "0.0.29"]).is_none()
+    assert compare_options(["compare", "--to", "0.0.30", "--from", "0.0.29", "--to-bin"]).is_none()
+}
+
+test "compare counts repeated diagnostics and ignores their order" {
+    let old: Vec<str> = ["a", "b", "b"]
+    let next: Vec<str> = ["b", "c", "a"]
+    assert compare_difference(old, next) == ["b"]
+    assert compare_difference(next, old) == ["c"]
+    assert compare_difference(old, ["b", "a", "b"]).is_empty()
+}
+
+test "compare distinguishes a rejected source from compiler failures" {
+    let rejected = Output { status: 1, stdout: r#"{"ok":false,"stage":"check","diagnostics":["/tmp/side/a.blood:3"]}"#, stderr: "" }
+    let side = compare_check_report("1.0.0", rejected, "/tmp/side")
+    assert side.error.is_empty() && !side.ok && side.diagnostics == ["./a.blood:3"]
+    let missing = Output { status: 1, stdout: r#"{"ok":false,"message":"missing package"}"#, stderr: "" }
+    assert !compare_check_report("1.0.0", missing, "/tmp/side").error.is_empty()
+    let invalid = Output { status: 1, stdout: "broken", stderr: "" }
+    assert !compare_check_report("1.0.0", invalid, "/tmp/side").error.is_empty()
+}
+
+test "compare copies identical input bytes independently and skips repository metadata" {
+    provide { std.sys.Host } {
+        let temp = std.r#test.TempDir.new()?
+        defer std.r#test.TempDir.close_quiet(move temp)
+        let src = temp.join("source")?
+        let left = temp.join("left")?
+        let right = temp.join("right")?
+        std.sys.Fs.create_dir(src)?
+        std.sys.Fs.create_dir("$src/.git")?
+        std.sys.Fs.create_dir("$src/sub")?
+        std.sys.Fs.write("$src/sub/raw", [0u8, 255u8])?
+        let budget = CopyBudget {}
+        compare_copy(src, left, right, mut budget, 0)?
+        assert budget.bytes == 2 && budget.entries == 2
+        std.sys.Fs.write("$left/sub/raw", [1u8])?
+        assert std.sys.Fs.read("$right/sub/raw")? == [0u8, 255u8]
+        assert std.sys.Fs.read("$src/sub/raw")? == [0u8, 255u8]
+        assert (try std.sys.Fs.lstat("$right/.git")).is_err()
+    }
+}
