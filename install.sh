@@ -27,7 +27,7 @@ if not isinstance(report, dict) or report.get("ok") is not True:
     sys.exit(1)
 version = report.get("version")
 sys.exit(0 if isinstance(version, str) and
-         (version == "blood 0.0.29" or version.startswith("blood 0.0.29 ")) else 1)
+         (version == "blood 0.0.30" or version.startswith("blood 0.0.30 ")) else 1)
 '
 }
 
@@ -130,7 +130,7 @@ else
         exit 0
     fi
 fi
-probe "$stage/aorta" || die 'Candidate health check failed. Check Blood 0.0.29 and BLOOD_BIN.'
+probe "$stage/aorta" || die 'Candidate health check failed. Check Blood 0.0.30 and BLOOD_BIN.'
 mkdir "$stage/snapshot"
 for file in "$target" "$backup" "$backup.sha256"; do
     if [[ -e $file ]]; then

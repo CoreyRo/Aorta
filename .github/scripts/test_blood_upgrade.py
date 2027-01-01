@@ -12,16 +12,16 @@ import blood_upgrade as upgrade
 class UpgradeTests(unittest.TestCase):
     def test_release_selection(self):
         for tag, draft, prerelease, expected in [
-            ("v0.0.30", False, False, "0.0.30"),
+            ("v0.0.31", False, False, "0.0.31"),
             ("v0.10.0", False, False, "0.10.0"),
+            ("v0.0.30", False, False, None),
             ("v0.0.29", False, False, None),
-            ("v0.0.28", False, False, None),
-            ("v0.0.30-rc1", False, True, None),
-            ("v0.0.30", True, False, None),
-            ("v0.0.30\ninvalid", False, False, None),
+            ("v0.0.31-rc1", False, True, None),
+            ("v0.0.31", True, False, None),
+            ("v0.0.31\ninvalid", False, False, None),
         ]:
             with self.subTest(tag=tag):
-                self.assertEqual(upgrade.newer("0.0.29", dict(tag_name=tag, draft=draft,
+                self.assertEqual(upgrade.newer("0.0.30", dict(tag_name=tag, draft=draft,
                                                             prerelease=prerelease)), expected)
 
     def setUp(self):
@@ -33,17 +33,31 @@ class UpgradeTests(unittest.TestCase):
         os.chdir(root / "checkout")
         upgrade.run("git", "init", "-q")
         self.workspace = Path("workspace.blood")
-        self.workspace.write_text('Workspace { toolchain: "0.0.29" }\n')
+        self.workspace.write_text('Workspace { toolchain: "0.0.30" }\n', newline="\n")
         Path("build.sh").write_text("echo baseline\n")
         upgrade.run("git", "add", ".")
         upgrade.run("git", "-c", "user.name=Test", "-c", "user.email=test@localhost",
                     "commit", "-qm", "baseline")
-        self.workspace.write_text('Workspace { toolchain: "0.0.30" }\n')
+        self.workspace.write_text('Workspace { toolchain: "0.0.31" }\n', newline="\n")
         self.outputs = root / "outputs"
-        self.env = {"TARGET": "0.0.30", "GITHUB_OUTPUT": str(self.outputs),
+        self.env = {"TARGET": "0.0.31", "GITHUB_OUTPUT": str(self.outputs),
                     "GITHUB_STEP_SUMMARY": str(root / "summary"), "GITHUB_SHA": "base",
                     "GITHUB_REPOSITORY": "example/fixture"}
         self.enterContext(patch.dict(os.environ, self.env))
+        self.enterContext(patch.dict(upgrade.REVIEWED, {"0.0.31": "0" * 64}))
+
+    def test_detection_requires_a_newer_reviewed_compiler(self):
+        self.workspace.write_text('Workspace { toolchain: "0.0.30" }\n', newline="\n")
+        release = {"tag_name": "v0.0.30", "draft": False, "prerelease": False}
+        with patch.object(upgrade, "api", return_value=release):
+            upgrade.detect()
+            self.assertFalse(self.outputs.exists())
+            release["tag_name"] = "v0.0.31"
+            with patch.dict(upgrade.REVIEWED, {}, clear=True):
+                upgrade.detect()
+                self.assertFalse(self.outputs.exists())
+            upgrade.detect()
+        self.assertIn("target=0.0.31", self.outputs.read_text().splitlines())
 
     def test_preview_and_publish(self):
         upgrade.preview()
@@ -62,13 +76,13 @@ class UpgradeTests(unittest.TestCase):
                 return {"tree": {"sha": "old-tree"}}
             if path.endswith("/git/trees"):
                 self.assertEqual(payload["tree"], [{"path": "workspace.blood", "mode": "100644",
-                                 "type": "blob", "content": 'Workspace { toolchain: "0.0.30" }\n'}])
+                                 "type": "blob", "content": 'Workspace { toolchain: "0.0.31" }\n'}])
                 return {"sha": "new-tree"}
             if path.endswith("/git/commits"):
                 self.assertEqual(payload["parents"], ["base"])
                 return {"sha": "commit"}
             if path.endswith("/git/refs"):
-                self.assertEqual(payload, {"ref": "refs/heads/blood-upgrade/v0.0.30", "sha": "commit"})
+                self.assertEqual(payload, {"ref": "refs/heads/blood-upgrade/v0.0.31", "sha": "commit"})
                 return {}
             if path.endswith("/pulls"):
                 self.assertTrue(payload["draft"])
@@ -116,7 +130,7 @@ class UpgradeTests(unittest.TestCase):
                     if path.endswith("/git/trees"):
                         return {"sha": "new"}
                     if "/matching-refs/" in path:
-                        return [{"ref": "refs/heads/blood-upgrade/v0.0.30", "object": {"sha": "existing"}}]
+                        return [{"ref": "refs/heads/blood-upgrade/v0.0.31", "object": {"sha": "existing"}}]
                     if path.endswith("/commits/existing"):
                         return {"tree": {"sha": "different" if state == "foreign" else "new"},
                                 "parents": [{"sha": "base"}]}

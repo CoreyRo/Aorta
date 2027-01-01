@@ -52,7 +52,7 @@ try {
     $binaryHash = (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash
     [ordered]@{
         version = $version
-        blood = '0.0.29'
+        blood = '0.0.30'
         sha256 = $binaryHash.ToLowerInvariant()
         channel = $channel
     } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding ascii

@@ -1,6 +1,6 @@
 # Reviewing a Blood upgrade
 
-The **Preview Blood upgrades** workflow checks the canonical Blood repository every Tuesday and on manual dispatch from `main`. Its summary reports whether a newer stable release exists. Before a newly discovered compiler can run, a maintainer reviews its Linux x86_64 release asset and adds the SHA-256 digest to `.github/scripts/blood_upgrade.py`. The current reviewed target is [Blood v0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30).
+The **Preview Blood upgrades** workflow checks the canonical Blood repository every Tuesday and on manual dispatch from `main`. Its summary reports whether a newer stable release exists. Before a newly discovered compiler can run, a maintainer reviews its Linux x86_64 release asset and adds the SHA-256 digest to `.github/scripts/blood_upgrade.py`. The workspace already pins [Blood v0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30). The workflow will skip that version and wait for a newer stable release with a reviewed digest.
 
 The read-only Linux job verifies the compiler archive, runs `blood rewrite` in preview and apply modes on a disposable checkout, then prints the diff and its SHA-256 digest. It accepts updates to existing regular Blood files up to 48,000 bytes of diff. Review other changes manually. The Windows compiler currently reports that rewrite requires Linux or macOS.
 

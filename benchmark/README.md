@@ -54,7 +54,7 @@ An initial preflight was invalid. Codex could not launch shell tools and Aorta a
 
 From the repo root in PowerShell 7, regenerate the tables and rerun trusted Opus submissions without calling a model.
 
-Current replay and trial scripts require Blood 0.0.29. To replay with the original compiler, use the scripts and fixtures from [v0.3.0](https://github.com/CoreyRo/Aorta/tree/v0.3.0/benchmark) with Blood 0.0.28. Set `BLOOD_BIN` to the absolute path of the pinned `blood.exe` or put it on `PATH`. The judge checks the compiler again before grading.
+Current replay and trial scripts require Blood 0.0.30. To replay with the original compiler, use the scripts and fixtures from [v0.3.0](https://github.com/CoreyRo/Aorta/tree/v0.3.0/benchmark) with Blood 0.0.28. Set `BLOOD_BIN` to the absolute path of the pinned `blood.exe` or put it on `PATH`. The judge checks the compiler again before grading.
 
 ```powershell
 ./benchmark/Export.ps1

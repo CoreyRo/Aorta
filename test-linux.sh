@@ -57,7 +57,7 @@ def probe(*args, status=0, directory="sample"):
 
 doctor = probe("doctor", directory=".")
 assert doctor["path"] == str(cli) and doctor["executable"] == os.environ["BLOOD_BIN"], doctor
-assert doctor["version"].split()[:2] == ["blood", "0.0.29"] and doctor["topics"], doctor
+assert doctor["version"].split()[:2] == ["blood", "0.0.30"] and doctor["topics"], doctor
 assert probe("ask", "errdefer")["hits"]
 assert "record" in probe("context", "sample.record")["signature"]
 assert "sample.record" in probe("reuse", "record")["probes"][2]["output"]

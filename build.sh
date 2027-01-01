@@ -11,13 +11,13 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 compiler=${BLOOD_BIN-$(command -v blood || true)}
 case "$compiler" in
     /*) ;;
-    *) fail "set BLOOD_BIN to an absolute path to Blood 0.0.29, or put it on PATH" ;;
+    *) fail "set BLOOD_BIN to an absolute path to Blood 0.0.30, or put it on PATH" ;;
 esac
 [ -f "$compiler" ] && [ -x "$compiler" ] || fail "cannot execute $compiler"
 version=$("$compiler" --version)
 case "$version" in
-    "blood 0.0.29"|"blood 0.0.29 "*) ;;
-    *) fail "expected Blood 0.0.29, got $version" ;;
+    "blood 0.0.30"|"blood 0.0.30 "*) ;;
+    *) fail "expected Blood 0.0.30, got $version" ;;
 esac
 
 bin=$root/bin
